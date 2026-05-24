@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verbrauchsdaten</title>
+  <link rel="icon" href="data:,">
+
+  <!-- Dynamisches Theme-Skript vor dem Rendern ausführen -->
+  <script src="{{ url_for('static', path='js/early-theme.js') }}"></script>
+
+  <!-- Externe Bibliotheken -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+
+  <!-- Ausgelagertes CSS mit Cache-Schutz -->
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v={{ cache_ts }}">
+
+</head>
+
+<body>
+  <h1>&#9889; Verbrauchsdaten</h1>
+  <div class="controls" id="controls">
+    <button class="tab-btn active" onclick="showTab('monat')">Monatsansicht</button>
+    <button class="tab-btn" onclick="showTab('jahr')">Jahresvergleich</button>
+    <span id="rangeControls" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+      <select id="fromYear" onchange="loadRange()"></select>
+      <select id="fromMonth" onchange="loadRange()"></select>
+      <span style="color:var(--text2)">&ndash;</span>
+      <select id="toYear" onchange="loadRange()"></select>
+      <select id="toMonth" onchange="loadRange()"></select>
+      <label style="font-size:.85rem;color:var(--text2);display:flex;align-items:center;gap:4px">
+        <input type="checkbox" id="showPrev" onchange="loadRange()"> Vorperiode
+      </label>
+    </span>
+    <div class="settings-group">
+      <button id="themeBtn" onclick="toggleTheme()" title="Hell/Dunkel">&#x1F319;</button>
+      <button onclick="document.getElementById('bgPicker').click()" title="Hintergrundfarbe"
+        style="background:transparent;border:none;cursor:pointer;font-size:18px;padding:5px 10px;line-height:1">&#x1F3A8;</button>
+      <input type="color" id="bgPicker" oninput="setBgColor(this.value)" onchange="setBgColor(this.value)"
+        style="display:none">
+      <button id="bgReset" onclick="resetBgColor()" title="Farbe zur&uuml;cksetzen">&circlearrowleft;</button>
+    </div>
+  </div>
+
+  <div id="tab-monat">
+    <!-- Energiefluss -->
+    <div class="energy-flow" id="energyFlow"></div>
+    <div class="stats" id="stats"></div>
+    <div class="grid">
+      <div class="card">
+        <h3>Strom (kWh)</h3>
+        <div class="chart-wrap"><canvas id="chartStrom"></canvas></div>
+        <div class="card-summary" id="sumStrom"></div>
+      </div>
+      <div class="card">
+        <h3>Photovoltaik &amp; Einspeisung (kWh)</h3>
+        <div class="chart-wrap"><canvas id="chartPV"></canvas></div>
+        <div class="card-summary" id="sumPV"></div>
+      </div>
+      <div class="card">
+        <h3>Gas (m&sup3;)</h3>
+        <div class="chart-wrap"><canvas id="chartGas"></canvas></div>
+        <div class="card-summary" id="sumGas"></div>
+      </div>
+      <div class="card">
+        <h3>Wasser gesamt (m&sup3;)</h3>
+        <div class="chart-wrap"><canvas id="chartWasser"></canvas></div>
+        <div class="card-summary" id="sumWasser"></div>
+      </div>
+      <div class="card">
+        <h3>Monatskosten: + Kosten, - Verg&uuml;tung (&euro;)</h3>
+        <div class="chart-wrap"><canvas id="chartKosten"></canvas></div>
+        <div class="card-summary" id="sumKosten"></div>
+      </div>
+      <div class="card" id="cardKostenDonut">
+        <h3>Kostenanteile</h3>
+        <div class="chart-wrap"><canvas id="chartKostenDonut"></canvas></div>
+        <div class="card-summary" id="sumKostenAnteile"></div>
+      </div>
+      <div class="card" id="cardKostenDiff" style="display:none">
+        <h3>Ersparnis / Mehrkosten (&euro;)</h3>
+        <div class="chart-wrap"><canvas id="chartKostenDiff"></canvas></div>
+        <div class="card-summary" id="sumKostenDiff"></div>
+      </div>
+    </div>
+    <div class="table-wrap" id="monthTable"></div>
+    <div class="refresh-info" id="refreshInfo"></div>
+  </div>
+
+  <div id="tab-jahr" style="display:none">
+    <div class="grid">
+      <div class="card">
+        <h3>Strombezug pro Jahr (kWh)</h3>
+        <div class="chart-wrap"><canvas id="chartYearStrom"></canvas></div>
+        <div class="card-summary" id="sumYearStrom"></div>
+      </div>
+      <div class="card">
+        <h3>PV-Erzeugung pro Jahr (kWh)</h3>
+        <div class="chart-wrap"><canvas id="chartYearPV"></canvas></div>
+        <div class="card-summary" id="sumYearPV"></div>
+      </div>
+      <div class="card">
+        <h3>Gas pro Jahr (m&sup3;)</h3>
+        <div class="chart-wrap"><canvas id="chartYearGas"></canvas></div>
+        <div class="card-summary" id="sumYearGas"></div>
+      </div>
+      <div class="card">
+        <h3>Wasser pro Jahr (m&sup3;)</h3>
+        <div class="chart-wrap"><canvas id="chartYearWasser"></canvas></div>
+        <div class="card-summary" id="sumYearWasser"></div>
+      </div>
+      <div class="card">
+        <h3>Jahreskosten: + Kosten, - Verg&uuml;tung (&euro;)</h3>
+        <div class="chart-wrap"><canvas id="chartYearKosten"></canvas></div>
+        <div class="card-summary" id="sumYearKosten"></div>
+      </div>
+      <div class="card">
+        <h3>Durchschnittspreis pro Einheit</h3>
+        <div class="chart-wrap"><canvas id="chartUnitCosts"></canvas></div>
+        <div class="card-summary" id="sumUnitCosts"></div>
+      </div>
+      <div class="card" style="grid-column: 1 / -1">
+        <h3>Preisentwicklung</h3>
+        <div class="chart-wrap" style="height:320px"><canvas id="chartPrices"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-drill" style="display:none">
+    <div class="drill-header">
+      <button class="back-btn" onclick="showTab('monat')">&larr; Zur&uuml;ck</button>
+      <h2 id="drillTitle"></h2>
+    </div>
+    <div class="stats" id="drillStats"></div>
+    <div class="grid">
+      <div class="card">
+        <h3 id="drillChartTitle">Detail</h3>
+        <div class="chart-wrap"><canvas id="chartDrill"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Jahresvergleich</h3>
+        <div class="chart-wrap"><canvas id="chartDrillYear"></canvas></div>
+      </div>
+    </div>
+    <div class="table-wrap" id="drillTable"></div>
+  </div>
+
+  <script>
+    var MONTHS = ["Jan", "Feb", "M\u00e4r", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    var BASE_URL = {{ base_url | tojson }};
+    var charts = {}, rangeCache = null, prevRangeCache = null, comparisonCache = null;
+    var darkMode = localStorage.getItem('vd-theme') !== 'light';
+    function fmt(v, d) { d = d || 0; return (v || 0).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) }
+    function mlbl(m) { return MONTHS[(m.monat || 1) - 1] + ' ' + (m.jahr || '') }
+    function applyTheme() { document.documentElement.classList.remove('light-early'); document.body.classList.toggle('light', !darkMode); document.getElementById('themeBtn').textContent = darkMode ? '\uD83C\uDF19' : '\u2600\uFE0F'; localStorage.setItem('vd-theme', darkMode ? 'dark' : 'light'); applyBgColor(); }
+    function toggleTheme() { darkMode = !darkMode; applyTheme(); if (rangeCache) renderMonthView(rangeCache, prevRangeCache); }
+
+    /* Hintergrundfarbe — Colorpicker + localStorage
+       Leitet aus der gewählten Farbe automatisch --bg2, --bg3, --border ab */
+    function _hexToRgb(hex) {
+      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    }
+    function _applyBgVars(hex) {
+      var rgb = _hexToRgb(hex);
+      var light = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 128;
+      var f = light ? -1 : 1;  // hell → dunkler, dunkel → heller
+      function adj(v, amount) { return Math.max(0, Math.min(255, v + amount * f)) }
+      function rgb2(a) { return 'rgb(' + adj(rgb[0], a) + ',' + adj(rgb[1], a) + ',' + adj(rgb[2], a) + ')' }
+      var d = document.documentElement.style;
+      d.setProperty('--bg', hex);
+      d.setProperty('--bg2', rgb2(18));
+      d.setProperty('--bg3', rgb2(35));
+      d.setProperty('--border', rgb2(50));
+    }
+    function applyBgColor() {
+      var saved = localStorage.getItem('vd-bg');
+      var picker = document.getElementById('bgPicker');
+      if (saved) {
+        _applyBgVars(saved);
+        if (picker) picker.value = saved;
+      } else {
+        var d = document.documentElement.style;
+        d.removeProperty('--bg'); d.removeProperty('--bg2');
+        d.removeProperty('--bg3'); d.removeProperty('--border');
+        if (picker) picker.value = darkMode ? '#1a1a2e' : '#f0f2f5';
+      }
+    }
+    function setBgColor(color) {
+      localStorage.setItem('vd-bg', color);
+      _applyBgVars(color);
+    }
+    function resetBgColor() {
+      localStorage.removeItem('vd-bg');
+      var d = document.documentElement.style;
+      d.removeProperty('--bg'); d.removeProperty('--bg2');
+      d.removeProperty('--bg3'); d.removeProperty('--border');
+      var picker = document.getElementById('bgPicker');
+      if (picker) picker.value = darkMode ? '#1a1a2e' : '#f0f2f5';
+    }
+
+    applyTheme();
+    function cc() { return { text: darkMode ? '#eee' : '#1a1a2e', axis: darkMode ? '#aaa' : '#555', grid: darkMode ? '#333' : '#ddd', trend: darkMode ? '#fff' : '#333' } }
+    function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id] } }
+    function makeChart(id, labels, datasets, opts) {
+      destroyChart(id); var c = cc(); opts = opts || {};
+      /* Balkenbreite anpassen: bei wenigen Datenpunkten breiter */
+      var nLabels = labels.length;
+      var catPct = nLabels <= 4 ? 0.6 : (nLabels <= 8 ? 0.75 : 0.85);
+      var barPct = nLabels <= 4 ? 0.85 : 0.9;
+      var maxThick = nLabels <= 4 ? 80 : (nLabels <= 8 ? 60 : 50);
+      datasets.forEach(function (ds) {
+        if (ds.type !== 'line') {
+          ds.categoryPercentage = ds.categoryPercentage || catPct;
+          ds.barPercentage = ds.barPercentage || barPct;
+          ds.maxBarThickness = ds.maxBarThickness || maxThick;
+        }
+      });
+      charts[id] = new Chart(document.getElementById(id), {
+        type: 'bar', data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: c.text } },
+            tooltip: {
+              callbacks: {
+                title: function (items) {
+                  if (!items.length) return '';
+                  var item = items[0];
+                  var dsLabel = item.dataset.label || '';
+                  var xLabel = item.label || '';
+                  /* Vorperiode: Jahreszahl im Label durch Vorjahr ersetzen */
+                  if (dsLabel.match(/\d{4}/)) {
+                    var prevYear = dsLabel.match(/\d{4}/)[0];
+                    var curYear = xLabel.match(/\d{4}/);
+                    if (curYear && curYear[0] !== prevYear) {
+                      return xLabel.replace(curYear[0], prevYear);
+                    }
+                  }
+                  return xLabel;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: !!opts.stacked, ticks: { color: c.axis }, grid: { color: c.grid } },
+            y: { stacked: !!opts.stacked, ticks: { color: c.axis }, grid: { color: c.grid } }
+          }
+        }
+      });
+    }
+    var TYPES = [
+      { key: 'Strombezug', label: 'Strombezug', unit: 'kWh', color: '#e94560', dec: 0 },
+      { key: 'Photovoltaik', label: 'PV-Erzeugung', unit: 'kWh', color: '#f4d03f', dec: 0 },
+      { key: 'Einspeisung', label: 'Einspeisung', unit: 'kWh', color: '#2ecc71', dec: 0 },
+      { key: 'Gas', label: 'Gas', unit: 'm\u00b3', color: '#e67e22', dec: 1 },
+      { key: 'Wasser', label: 'Wasser ges.', unit: 'm\u00b3', color: '#3498db', dec: 1 },
+      { key: 'Warmwasser', label: 'Warmwasser', unit: 'm\u00b3', color: '#e74c3c', dec: 1 },
+      { key: 'Kaltwasser', label: 'Kaltwasser', unit: 'm\u00b3', color: '#1abc9c', dec: 1, calc: true }
+    ];
+    function calcKalt(m) { return Math.max(0, (m.Wasser || 0) - (m.Warmwasser || 0)) }
+    function showPrev() { return document.getElementById('showPrev').checked }
+    function loadRange() {
+      var r = getRange();
+      if (!r) return;
+      // Korrektur: "Bis" darf nicht vor "Von" liegen
+      if (r.to < r.from) {
+        document.getElementById('toYear').value = document.getElementById('fromYear').value;
+        document.getElementById('toMonth').value = document.getElementById('fromMonth').value;
+        r = getRange();
+        if (!r) return;
+      }
+      // Einstellungen speichern
+      localStorage.setItem('vd-fromYear', document.getElementById('fromYear').value);
+      localStorage.setItem('vd-fromMonth', document.getElementById('fromMonth').value);
+      localStorage.setItem('vd-toYear', document.getElementById('toYear').value);
+      localStorage.setItem('vd-toMonth', document.getElementById('toMonth').value);
+      localStorage.setItem('vd-showPrev', document.getElementById('showPrev').checked ? '1' : '0');
+      var f = r.from, t = r.to;
+      var fetches = [fetch(BASE_URL + '/api/range?from=' + f + '&to=' + t).then(function (r) { return r.json() })];
+      if (showPrev()) {
+        var fy = parseInt(f.slice(0, 4)) - 1, ty = parseInt(t.slice(0, 4)) - 1;
+        fetches.push(fetch(BASE_URL + '/api/range?from=' + fy + f.slice(4) + '&to=' + ty + t.slice(4)).then(function (r) { return r.json() }));
+      } else fetches.push(Promise.resolve(null));
+      Promise.all(fetches).then(function (res) { rangeCache = res[0]; prevRangeCache = res[1]; renderMonthView(res[0], res[1]) });
+    }
+
+    function cs(id, items) { var el = document.getElementById(id); if (el) el.innerHTML = items.map(function (it) { if (it.length === 1) return '<div style="width:100%;border-top:1px solid var(--border);margin:4px 0;padding-top:6px;font-size:.72rem;color:var(--heading);text-transform:uppercase">' + it[0] + '</div>'; return '<div class="cs-item"><div class="cs-val">' + it[0] + '</div><div class="cs-lbl">' + it[1] + '</div></div>' }).join('') }
+
+    function renderMonthView(data, prevData) {
+      var months = data.months, s = data.summary;
+      var labels = months.map(mlbl);
+      s.Kaltwasser = Math.max(0, (s.Wasser || 0) - (s.Warmwasser || 0));
+      var prevMap = {};
+      if (prevData && prevData.months) prevData.months.forEach(function (m) { prevMap[m.monat] = m });
+      var hasPrev = Object.keys(prevMap).length > 0;
+      var ps = prevData ? prevData.summary : {};
+      var prevLabel = hasPrev ? (prevData.months[0].jahr || 'Vorperiode') : '';
+
+      function pct(key, currSum) {
+        var prevSum = key === 'Kaltwasser' ? Math.max(0, (ps.Wasser || 0) - (ps.Warmwasser || 0)) : (ps[key] || 0);
+        if (!prevSum) return '';
+        var diff = ((currSum - prevSum) / prevSum * 100).toFixed(1);
+        var cls = diff > 0 ? 'up' : 'down';
+        return '<div class="diff ' + cls + '">' + (diff > 0 ? '\u25b2' : '\u25bc') + ' ' + Math.abs(diff) + '% gg\u00fc. ' + prevLabel + '</div>';
+      }
+
+      document.getElementById('stats').innerHTML = TYPES.map(function (tp) {
+        var v = tp.calc ? s.Kaltwasser : (s[tp.key] || 0);
+        return '<div class="stat" onclick="drillDown(\'' + tp.key + '\')"><div class="val">' + fmt(v, tp.dec) + '</div><div class="lbl">' + tp.label + ' (' + tp.unit + ')</div>' + (hasPrev ? pct(tp.key, v) : '') + '</div>';
+      }).join('');
+
+      var prevM = months.map(function (m) { return prevMap[m.monat] || {} });
+      var sp = hasPrev;
+
+      var dsS = [{ label: 'Tagstrom', data: months.map(function (m) { return m.Tagstrom || 0 }), backgroundColor: '#e94560' }, { label: 'Nachtstrom', data: months.map(function (m) { return m.Nachtstrom || 0 }), backgroundColor: '#0f3460' }];
+      if (sp) { dsS.push({ label: 'Tagstrom ' + prevLabel, data: prevM.map(function (m) { return m.Tagstrom || 0 }), backgroundColor: '#e9456055' }); dsS.push({ label: 'Nachtstrom ' + prevLabel, data: prevM.map(function (m) { return m.Nachtstrom || 0 }), backgroundColor: '#0f346055' }) }
+      makeChart('chartStrom', labels, dsS);
+
+      var dsP = [{ label: 'PV', data: months.map(function (m) { return m.Photovoltaik || 0 }), backgroundColor: '#f4d03f' }, { label: 'Einspeisung', data: months.map(function (m) { return m.Einspeisung || 0 }), backgroundColor: '#2ecc71' }];
+      if (sp) { dsP.push({ label: 'PV ' + prevLabel, data: prevM.map(function (m) { return m.Photovoltaik || 0 }), backgroundColor: '#f4d03f55' }); dsP.push({ label: 'Einspeisung ' + prevLabel, data: prevM.map(function (m) { return m.Einspeisung || 0 }), backgroundColor: '#2ecc7155' }) }
+      makeChart('chartPV', labels, dsP);
+
+      var dsG = [{ label: 'Gas', data: months.map(function (m) { return m.Gas || 0 }), backgroundColor: '#e67e22' }];
+      if (sp) dsG.push({ label: 'Gas ' + prevLabel, data: prevM.map(function (m) { return m.Gas || 0 }), backgroundColor: '#e67e2255' });
+      makeChart('chartGas', labels, dsG);
+
+      var dsW = [{ label: 'Warmwasser', data: months.map(function (m) { return m.Warmwasser || 0 }), backgroundColor: '#e74c3c', stack: 'cur' }, { label: 'Kaltwasser', data: months.map(function (m) { return calcKalt(m) }), backgroundColor: '#1abc9c', stack: 'cur' }];
+      if (sp) { dsW.push({ label: 'Warmwasser ' + prevLabel, data: prevM.map(function (m) { return m.Warmwasser || 0 }), backgroundColor: '#e74c3c55', stack: 'prev' }); dsW.push({ label: 'Kaltwasser ' + prevLabel, data: prevM.map(function (m) { return calcKalt(m) }), backgroundColor: '#1abc9c55', stack: 'prev' }) }
+      makeChart('chartWasser', labels, dsW, { stacked: true });
+
+      var n = months.length || 1;
+      var curLabel = months.length > 0 ? months[0].jahr : new Date().getFullYear();
+
+      /* Zeitraum-Labels für Vergleich */
+      var MN = MONTHS;
+      var firstM = months.length > 0 ? months[0] : {};
+      var lastM = months.length > 0 ? months[months.length - 1] : {};
+      var rangeStr = MN[(firstM.monat || 1) - 1] + '-' + MN[(lastM.monat || 1) - 1];
+      var cmpLabel = '\u0394 ' + rangeStr + ' ' + curLabel + ' vs ' + (hasPrev ? prevLabel : '');
+
+      var pn = hasPrev ? (prevData.months || []).length || 1 : 1;
+
+      var stromCurr = (s.Tagstrom || 0) + (s.Nachtstrom || 0);
+      var stromPrev = hasPrev ? (ps.Tagstrom || 0) + (ps.Nachtstrom || 0) : 0;
+      var stromItems = [
+        ['\u26a1 ' + curLabel],
+        [fmt(stromCurr), 'Gesamt kWh'], [fmt(s.Tagstrom || 0), 'Tagstrom'], [fmt(s.Nachtstrom || 0), 'Nachtstrom'], [fmt(stromCurr / n), '\u00d8 Monat']
+      ];
+      if (hasPrev) {
+        stromItems = stromItems.concat([
+          ['\u26a1 ' + prevLabel],
+          [fmt(stromPrev), 'Gesamt kWh'], [fmt(ps.Tagstrom || 0), 'Tagstrom'], [fmt(ps.Nachtstrom || 0), 'Nachtstrom'], [fmt(stromPrev / pn), '\u00d8 Monat']
+        ]);
+        var dS = stromCurr - stromPrev, pS = stromPrev ? ((dS / stromPrev) * 100).toFixed(1) : null;
+        stromItems.push([cmpLabel]);
+        stromItems.push([fmt(dS), 'Differenz']);
+        if (pS !== null) { var cS = dS > 0 ? 'up' : 'down'; stromItems.push(['<span class="' + cS + '">' + (dS > 0 ? '+' : '') + pS + '%</span>', 'gg\u00fc. ' + prevLabel]) }
+      }
+      cs('sumStrom', stromItems);
+
+      var pvCurr = s.Photovoltaik || 0;
+      var pvPrev = hasPrev ? (ps.Photovoltaik || 0) : 0;
+      var pvItems = [
+        ['\u26a1 ' + curLabel],
+        [fmt(pvCurr), 'PV kWh'], [fmt(s.Einspeisung || 0), 'Einspeisung'], [fmt(pvCurr - (s.Einspeisung || 0)), 'Eigenverbrauch'], [fmt(pvCurr / n), '\u00d8/Monat']
+      ];
+      if (hasPrev) {
+        var epPrev = ps.Einspeisung || 0;
+        pvItems = pvItems.concat([
+          ['\u26a1 ' + prevLabel],
+          [fmt(pvPrev), 'PV kWh'], [fmt(epPrev), 'Einspeisung'], [fmt(pvPrev - epPrev), 'Eigenverbrauch'], [fmt(pvPrev / pn), '\u00d8/Monat']
+        ]);
+        var dP = pvCurr - pvPrev, pP = pvPrev ? ((dP / pvPrev) * 100).toFixed(1) : null;
+        pvItems.push([cmpLabel]);
+        pvItems.push([fmt(dP), 'Differenz']);
+        if (pP !== null) { var cP = dP > 0 ? 'up' : 'down'; pvItems.push(['<span class="' + cP + '">' + (dP > 0 ? '+' : '') + pP + '%</span>', 'gg\u00fc. ' + prevLabel]) }
+      }
+      cs('sumPV', pvItems);
+
+      var gasCurr = s.Gas || 0;
+      var gasPrev = hasPrev ? (ps.Gas || 0) : 0;
+      var gasItems = [
+        ['\u26a1 ' + curLabel],
+        [fmt(gasCurr, 1), 'Gesamt m\u00b3'], [fmt(gasCurr / n, 1), '\u00d8 Monat']
+      ];
+      if (hasPrev) {
+        gasItems = gasItems.concat([
+          ['\u26a1 ' + prevLabel],
+          [fmt(gasPrev, 1), 'Gesamt m\u00b3'], [fmt(gasPrev / pn, 1), '\u00d8 Monat']
+        ]);
+        var dG = gasCurr - gasPrev, pG = gasPrev ? ((dG / gasPrev) * 100).toFixed(1) : null;
+        gasItems.push([cmpLabel]);
+        gasItems.push([fmt(dG, 1), 'Differenz']);
+        if (pG !== null) { var cG = dG > 0 ? 'up' : 'down'; gasItems.push(['<span class="' + cG + '">' + (dG > 0 ? '+' : '') + pG + '%</span>', 'gg\u00fc. ' + prevLabel]) }
+      }
+      cs('sumGas', gasItems);
+
+      var wasserCurr = s.Wasser || 0;
+      var wasserPrev = hasPrev ? (ps.Wasser || 0) : 0;
+      var wasserItems = [
+        ['\u26a1 ' + curLabel],
+        [fmt(wasserCurr, 1), 'Gesamt m\u00b3'], [fmt(s.Warmwasser || 0, 1), 'Warmwasser'], [fmt(s.Kaltwasser || 0, 1), 'Kaltwasser'], [fmt(wasserCurr / n, 1), '\u00d8 Monat']
+      ];
+      if (hasPrev) {
+        var wwPrev = ps.Warmwasser || 0;
+        var kwPrev = Math.max(0, wasserPrev - wwPrev);
+        wasserItems = wasserItems.concat([
+          ['\u26a1 ' + prevLabel],
+          [fmt(wasserPrev, 1), 'Gesamt m\u00b3'], [fmt(wwPrev, 1), 'Warmwasser'], [fmt(kwPrev, 1), 'Kaltwasser'], [fmt(wasserPrev / pn, 1), '\u00d8 Monat']
+        ]);
+        var dW = wasserCurr - wasserPrev, pW = wasserPrev ? ((dW / wasserPrev) * 100).toFixed(1) : null;
+        wasserItems.push([cmpLabel]);
+        wasserItems.push([fmt(dW, 1), 'Differenz']);
+        if (pW !== null) { var cW = dW > 0 ? 'up' : 'down'; wasserItems.push(['<span class="' + cW + '">' + (dW > 0 ? '+' : '') + pW + '%</span>', 'gg\u00fc. ' + prevLabel]) }
+      }
+      cs('sumWasser', wasserItems);
+
+      /* Kosten-Chart: Strom/Gas/Wasser gestapelt, Vergütung negativ, Netto-Linie */
+      var kStrom = months.map(function (m) { return m.kosten_strom || 0 });
+      var kGas = months.map(function (m) { return m.kosten_gas || 0 });
+      var kWasser = months.map(function (m) { return m.kosten_wasser || 0 });
+      var kVerg = months.map(function (m) { return -(m.kosten_einspeisung || 0) });
+      var kostenNettoArr = months.map(function (m) { return m.kosten_gesamt || 0 });
+      var dsK = [
+        { label: '+ Strom €', data: kStrom, backgroundColor: '#e94560', stack: 'kosten' },
+        { label: '+ Gas €', data: kGas, backgroundColor: '#e67e22', stack: 'kosten' },
+        { label: '+ Wasser €', data: kWasser, backgroundColor: '#3498db', stack: 'kosten' },
+        { label: '- Vergütung €', data: kVerg, backgroundColor: '#2ecc71', stack: 'kosten' },
+        { label: 'Netto €', data: kostenNettoArr, type: 'line', borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.3, order: 0 }
+      ];
+      if (sp && prevData && prevData.months) {
+        dsK.push({ label: 'Netto Vorperiode €', data: prevM.map(function (m) { return m.kosten_gesamt || 0 }), type: 'line', borderColor: '#f59e0b55', backgroundColor: 'transparent', borderWidth: 2, borderDash: [4, 4], pointRadius: 0, tension: 0.3, order: 0 });
+      }
+      makeChart('chartKosten', labels, dsK, { stacked: true });
+
+      /* Ersparnis / Mehrkosten Chart (nur bei Vorperiode) – tauscht mit Donut */
+      var diffCard = document.getElementById('cardKostenDiff');
+      var donutCard = document.getElementById('cardKostenDonut');
+      if (sp && prevData && prevData.months && prevM.length) {
+        diffCard.style.display = '';
+        donutCard.style.display = 'none';
+        var diffData = months.map(function (m, i) {
+          var prev = prevM[i] ? (prevM[i].kosten_gesamt || 0) : 0;
+          var curr = m.kosten_gesamt || 0;
+          return prev ? Math.round((prev - curr) * 100) / 100 : 0;
+        });
+        var diffColors = diffData.map(function (v) { return v >= 0 ? '#2ecc71' : '#e94560' });
+        var cumDiff = []; var cum = 0;
+        diffData.forEach(function (v) { cum += v; cumDiff.push(Math.round(cum * 100) / 100) });
+        makeChart('chartKostenDiff', labels, [
+          { label: 'Ersparnis/Monat €', data: diffData, backgroundColor: diffColors },
+          { label: 'Kumuliert €', data: cumDiff, type: 'line', borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.3, order: 0 }
+        ]);
+        var totalDiff = cumDiff[cumDiff.length - 1] || 0;
+        var diffCls = totalDiff >= 0 ? 'down' : 'up';
+
+        /* Aufschlüsselung nach Kategorie */
+        var dStrom = (s.kosten_strom || 0) - (ps.kosten_strom || 0);
+        var dGas = (s.kosten_gas || 0) - (ps.kosten_gas || 0);
+        var dWasser = (s.kosten_wasser || 0) - (ps.kosten_wasser || 0);
+        var dVerg = (s.kosten_einspeisung || 0) - (ps.kosten_einspeisung || 0);
+        function diffFmt(v, lbl) {
+          var cls = v > 0.01 ? 'up' : (v < -0.01 ? 'down' : '');
+          var prefix = v > 0 ? '+' : '';
+          return ['<span class="' + cls + '">' + prefix + fmt(v, 2) + '</span>', lbl];
+        }
+
+        var diffItems = [
+          ['\u0394 Netto gesamt'],
+          ['<span class="' + diffCls + '" style="font-size:1.2em">' + (totalDiff >= 0 ? '\u2193 ' : '\u2191 ') + fmt(Math.abs(totalDiff), 2) + ' \u20ac</span>', totalDiff >= 0 ? 'Gespart' : 'Mehrkosten'],
+          [fmt(totalDiff / (n || 1), 2), '\u00d8 pro Monat \u20ac'],
+          ['\u0394 Aufschl\u00fcsselung'],
+          diffFmt(dStrom, 'Strom'),
+          diffFmt(dGas, 'Gas'),
+          diffFmt(dWasser, 'Wasser'),
+          diffFmt(-dVerg, 'Verg\u00fctung'),
+        ];
+        var maxSave = Math.max.apply(null, diffData);
+        var maxExtra = Math.min.apply(null, diffData);
+        diffItems.push(['\u0394 Monate']);
+        if (maxSave > 0) diffItems.push([fmt(maxSave, 2), 'Beste Ersparnis']);
+        if (maxExtra < 0) diffItems.push([fmt(Math.abs(maxExtra), 2), 'H\u00f6chste Mehrkosten']);
+        /* Preis-Vergleich: aktuelle vs. Vorperiode Preise */
+        var curP = months[0] || {}, prevP = prevM[0] || {};
+        if (curP.preis_se && prevP.preis_se) {
+          diffItems.push(['\u0394 Preise']);
+          diffItems.push([fmt(curP.preis_se, 2) + ' \u2190 ' + fmt(prevP.preis_se, 2), 'Strom \u20ac/kWh']);
+          if (curP.preis_gas && prevP.preis_gas) diffItems.push([fmt(curP.preis_gas, 2) + ' \u2190 ' + fmt(prevP.preis_gas, 2), 'Gas \u20ac/m\u00b3']);
+          if (curP.preis_wasser && prevP.preis_wasser) diffItems.push([fmt(curP.preis_wasser, 2) + ' \u2190 ' + fmt(prevP.preis_wasser, 2), 'Wasser \u20ac/m\u00b3']);
+        }
+        cs('sumKostenDiff', diffItems);
+      } else {
+        diffCard.style.display = 'none';
+        donutCard.style.display = '';
+        destroyChart('chartKostenDiff');
+      }
+      var avgK = n > 0 ? (s.kosten_gesamt || 0) / n : 0;
+      var progJahr = avgK * 12;
+      var kostenItems = [
+        ['\u26a1 ' + curLabel],
+        [fmt(s.kosten_strom || 0, 2), 'Strom'],
+        [fmt(s.kosten_gas || 0, 2), 'Gas'],
+        [fmt(s.kosten_wasser || 0, 2), 'Wasser'],
+        [fmt((s.kosten_strom || 0) + (s.kosten_gas || 0) + (s.kosten_wasser || 0), 2), 'Gesamt'],
+        [fmt(s.kosten_einspeisung || 0, 2), 'Verg\u00fctung'],
+        ['<b>' + fmt(s.kosten_gesamt || 0, 2) + '</b>', 'Netto \u20ac'],
+        [fmt(avgK, 2), '\u00d8/Monat'],
+        [fmt(progJahr, 0), '\u2197 Jahr']
+      ];
+      if (hasPrev && ps && ps.kosten_gesamt != null) {
+        var prevBrutto = (ps.kosten_strom || 0) + (ps.kosten_gas || 0) + (ps.kosten_wasser || 0);
+        var prevNetto = ps.kosten_gesamt || 0;
+        var diffK = (s.kosten_gesamt || 0) - prevNetto;
+        var diffPctK = prevNetto ? ((diffK / prevNetto) * 100).toFixed(1) : null;
+        var clsK = diffK > 0 ? 'up' : 'down';
+        kostenItems.push(['\u26a1 ' + prevLabel]);
+        kostenItems.push([fmt(ps.kosten_strom || 0, 2), 'Strom']);
+        kostenItems.push([fmt(ps.kosten_gas || 0, 2), 'Gas']);
+        kostenItems.push([fmt(ps.kosten_wasser || 0, 2), 'Wasser']);
+        kostenItems.push([fmt(prevBrutto, 2), 'Gesamt']);
+        kostenItems.push([fmt(ps.kosten_einspeisung || 0, 2), 'Verg\u00fctung']);
+        kostenItems.push(['<b>' + fmt(prevNetto, 2) + '</b>', 'Netto \u20ac']);
+        kostenItems.push([cmpLabel]);
+        kostenItems.push([fmt(diffK, 2), 'Differenz \u20ac']);
+        if (diffPctK !== null) kostenItems.push(['<span class="' + clsK + '">' + (diffK > 0 ? '+' : '') + diffPctK + '%</span>', '']);
+      }
+      cs('sumKosten', kostenItems);
+
+      /* Kostenanteile Donut – nur Kosten, keine Vergütung */
+      var totalStrom = s.kosten_strom || 0;
+      var totalGas = s.kosten_gas || 0;
+      var totalWasser = s.kosten_wasser || 0;
+      var totalVerg = s.kosten_einspeisung || 0;
+      var totalBrutto = totalStrom + totalGas + totalWasser;
+      destroyChart('chartKostenDonut');
+      charts['chartKostenDonut'] = new Chart(document.getElementById('chartKostenDonut'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Strom €', 'Gas €', 'Wasser €'],
+          datasets: [{
+            data: [totalStrom, totalGas, totalWasser],
+            backgroundColor: ['#e94560', '#e67e22', '#3498db'],
+            borderColor: cc().grid,
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          cutout: '55%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: cc().text, boxWidth: 12, padding: 10 } },
+            tooltip: { callbacks: { label: function (ctx) { var v = ctx.raw || 0; var pct = totalBrutto > 0 ? (v / totalBrutto * 100).toFixed(1) : 0; return ctx.label + ': ' + v.toFixed(2) + ' (' + pct + '%)' } } }
+          }
+        }
+      });
+      var anteilItems = [];
+      if (totalBrutto > 0) {
+        anteilItems.push([fmt(totalStrom / totalBrutto * 100, 1) + '%', 'Strom']);
+        anteilItems.push([fmt(totalGas / totalBrutto * 100, 1) + '%', 'Gas']);
+        anteilItems.push([fmt(totalWasser / totalBrutto * 100, 1) + '%', 'Wasser']);
+        var biggest = totalStrom >= totalGas && totalStrom >= totalWasser ? 'Strom' : (totalGas >= totalWasser ? 'Gas' : 'Wasser');
+        anteilItems.push(['<b>' + biggest + '</b>', 'Gr\u00f6\u00dfter Posten']);
+      }
+      if (totalVerg > 0) {
+        anteilItems.push([fmt(totalVerg, 2) + ' \u20ac', '- Verg\u00fctung']);
+        anteilItems.push([fmt(totalBrutto - totalVerg, 2) + ' \u20ac', '= Netto']);
+      }
+      cs('sumKostenAnteile', anteilItems);
+
+      var h = '<table class="data-table"><thead><tr><th>Monat</th>';
+      TYPES.forEach(function (tp) { h += '<th class="num">' + tp.label + '</th>' });
+      h += '<th class="num">Kosten \u20ac</th><th class="num">Verg\u00fctung \u20ac</th><th class="num">Netto \u20ac</th>';
+      h += '</tr></thead><tbody>';
+      var sums = {}; TYPES.forEach(function (tp) { sums[tp.key] = 0 });
+      var sumKS = 0, sumKE = 0, sumKG = 0;
+      months.forEach(function (m) {
+        h += '<tr><td>' + mlbl(m) + '</td>';
+        TYPES.forEach(function (tp) { var v = tp.calc ? calcKalt(m) : (m[tp.key] || 0); sums[tp.key] += v; h += '<td class="num">' + fmt(v, tp.dec) + '</td>' });
+        var kg = m.kosten_gesamt || 0, ke = m.kosten_einspeisung || 0, ks = (m.kosten_strom || 0) + (m.kosten_gas || 0) + (m.kosten_wasser || 0);
+        sumKS += ks; sumKE += ke; sumKG += kg;
+        var kcls = kg < 0 ? 'down' : '';
+        h += '<td class="num">' + fmt(ks, 2) + '</td><td class="num" style="color:#2ecc71">' + fmt(ke, 2) + '</td><td class="num ' + kcls + '">' + fmt(kg, 2) + '</td>';
+        h += '</tr>';
+      });
+      h += '</tbody><tfoot><tr><td>Gesamt</td>'; TYPES.forEach(function (tp) { h += '<td class="num">' + fmt(sums[tp.key], tp.dec) + '</td>' });
+      h += '<td class="num">' + fmt(sumKS, 2) + '</td><td class="num" style="color:#2ecc71">' + fmt(sumKE, 2) + '</td><td class="num">' + fmt(sumKG, 2) + '</td>';
+      h += '</tr></tfoot></table>';
+      document.getElementById('monthTable').innerHTML = h;
+      document.getElementById('refreshInfo').textContent = 'Aktualisiert: ' + new Date().toLocaleTimeString('de-DE');
+
+      // Energiefluss
+      var bezug = (s.Strombezug || 0);
+      var einsp = (s.Einspeisung || 0);
+      var netto = bezug - einsp;
+      var pv = (s.Photovoltaik || 0);
+      var eigenverbrauch = pv - einsp;
+      var nettoAbs = Math.abs(netto);
+      var maxGauge = Math.max(bezug, einsp, 1);
+      var pctBezug = Math.min(bezug / maxGauge * 100, 100);
+      var pctEinsp = Math.min(einsp / maxGauge * 100, 100);
+
+      // SVG Gauge – Halbkreis mit Bezug (links/lila) und Einspeisung (rechts/grün)
+      // Nadel zeigt die Netto-Position
+      var total = bezug + einsp;
+      var bezugRatio = total > 0 ? bezug / total : 0.5;
+      var gaugeColor = netto > 0 ? '#9b59b6' : '#2ecc71';
+      var gaugeLabel = netto > 0 ? 'Netto vom Netz bezogen' : 'Netto eingespeist';
+
+      // Bogen-Geometrie: Halbkreis von links (20,90) nach rechts (160,90), r=70
+      var arcLen = Math.PI * 70; // ~219.9
+      var bezugArc = bezugRatio * arcLen;
+      var einspArc = (1 - bezugRatio) * arcLen;
+
+      // Nadel: Winkel 0°=links(Einsp), 90°=mitte, 180°=rechts(Bezug)
+      var needleAngle = bezugRatio * 180;
+      var needleRad = (180 - needleAngle) * Math.PI / 180;
+      var nx = 90 + Math.cos(needleRad) * 55;
+      var ny = 90 - Math.sin(needleRad) * 55;
+
+      document.getElementById('energyFlow').innerHTML =
+        '<div class="ef-card"><h3>Energieverteilung</h3>' +
+        '<div class="ef-diagram">' +
+        '<div class="ef-node"><div class="ef-icon">\u26A1</div><div class="ef-val" style="color:#9b59b6">\u2190 ' + fmt(einsp, 1) + '</div><div class="ef-val" style="color:#3498db">\u2192 ' + fmt(bezug, 1) + '</div></div>' +
+        '<div class="ef-mid"><div class="ef-mid-row"><span>Einspeisung</span><span>Bezug</span></div><div class="ef-line"></div></div>' +
+        '<div class="ef-node home-node"><div class="ef-icon">\uD83C\uDFE0</div><div class="ef-val">' + fmt(bezug - einsp, 1) + '</div></div>' +
+        '</div>' +
+        '<div class="ef-labels"><span>Netz</span><span>Home</span></div>' +
+        '</div>' +
+        '<div class="ef-card"><h3>Netto Energiebilanz</h3>' +
+        '<div class="gauge-wrap">' +
+        '<svg class="gauge-svg" viewBox="0 0 180 100">' +
+        '<path d="M20,90 A70,70 0 0,1 160,90" fill="none" stroke="' + (darkMode ? '#333' : '#ddd') + '" stroke-width="14" stroke-linecap="round"/>' +
+        '<path d="M20,90 A70,70 0 0,1 160,90" fill="none" stroke="#3498db" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + bezugArc + ' ' + arcLen + '"/>' +
+        '<path d="M20,90 A70,70 0 0,1 160,90" fill="none" stroke="#9b59b6" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + einspArc + ' ' + arcLen + '" stroke-dashoffset="-' + bezugArc + '"/>' +
+        '<line x1="90" y1="90" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="' + (darkMode ? '#eee' : '#333') + '" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<circle cx="90" cy="90" r="4" fill="' + (darkMode ? '#eee' : '#333') + '"/>' +
+        '</svg>' +
+        '<div class="gauge-val">' + fmt(nettoAbs, 1) + ' kWh</div>' +
+        '<div class="gauge-lbl">' + gaugeLabel + '</div>' +
+        '</div>' +
+        '</div>';
+    }
+    function drillDown(key) {
+      if (!rangeCache) return;
+      var tp = TYPES.find(function (t) { return t.key === key }); if (!tp) return;
+      document.getElementById('tab-monat').style.display = 'none';
+      document.getElementById('tab-jahr').style.display = 'none';
+      document.getElementById('tab-drill').style.display = '';
+      document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active') });
+      document.getElementById('rangeControls').style.display = 'none';
+      var months = rangeCache.months, labels = months.map(mlbl);
+      var vals = months.map(function (m) { return tp.calc ? calcKalt(m) : (m[key] || 0) });
+      var prevVals = [];
+      if (prevRangeCache && prevRangeCache.months) { var pm = {}; prevRangeCache.months.forEach(function (m) { pm[m.monat] = m }); prevVals = months.map(function (m) { var p = pm[m.monat] || {}; return tp.calc ? calcKalt(p) : (p[key] || 0) }) }
+      var total = vals.reduce(function (a, b) { return a + b }, 0);
+      var prevTotal = prevVals.reduce(function (a, b) { return a + b }, 0);
+      var avg = vals.filter(function (v) { return v > 0 }); avg = avg.length ? avg.reduce(function (a, b) { return a + b }, 0) / avg.length : 0;
+      document.getElementById('drillTitle').textContent = tp.label;
+      document.getElementById('drillChartTitle').textContent = tp.label + ' (' + tp.unit + ')';
+      var diffPct = prevTotal ? ((total - prevTotal) / prevTotal * 100).toFixed(1) : null;
+      var diffCls = diffPct > 0 ? 'up' : 'down';
+      document.getElementById('drillStats').innerHTML = '<div class="stat"><div class="val">' + fmt(total, tp.dec) + '</div><div class="lbl">Gesamt ' + tp.unit + '</div>' + (diffPct !== null ? '<div class="diff ' + diffCls + '">' + (diffPct > 0 ? '\u25b2' : '\u25bc') + ' ' + Math.abs(diffPct) + '%</div>' : '') + '</div><div class="stat"><div class="val">' + fmt(avg, tp.dec) + '</div><div class="lbl">\u00d8 Monat</div></div><div class="stat"><div class="val">' + fmt(Math.max.apply(null, vals), tp.dec) + '</div><div class="lbl">H\u00f6chster</div></div>' + (prevTotal ? '<div class="stat"><div class="val">' + fmt(prevTotal, tp.dec) + '</div><div class="lbl">Vorperiode</div></div>' : '');
+      var ds = [{ label: 'Aktuell', data: vals, backgroundColor: tp.color }];
+      if (prevVals.length) ds.push({ label: 'Vorperiode', data: prevVals, backgroundColor: tp.color + '55' });
+      makeChart('chartDrill', labels, ds);
+      if (!comparisonCache) { fetch(BASE_URL + '/api/comparison').then(function (r) { return r.json() }).then(function (d) { comparisonCache = d; renderDrillYear(key, tp) }) } else renderDrillYear(key, tp);
+      var th = '<table class="data-table"><thead><tr><th>Monat</th><th class="num">Aktuell</th>' + (prevVals.length ? '<th class="num">Vorperiode</th><th class="num">Diff</th><th class="num">%</th>' : '') + '</tr></thead><tbody>';
+      months.forEach(function (m, i) { var v = vals[i], pv = prevVals[i] || 0, d = v - pv; var p = pv ? ((d / pv) * 100).toFixed(1) : '--'; var cls = d > 0 ? 'up' : 'down'; th += '<tr><td>' + mlbl(m) + '</td><td class="num">' + fmt(v, tp.dec) + '</td>'; if (prevVals.length) th += '<td class="num">' + fmt(pv, tp.dec) + '</td><td class="num ' + cls + '">' + fmt(d, tp.dec) + '</td><td class="num ' + cls + '">' + (p !== '--' ? (d > 0 ? '+' : '') + p + '%' : '--') + '</td>'; th += '</tr>' });
+      th += '</tbody></table>'; document.getElementById('drillTable').innerHTML = th;
+    }
+    function renderDrillYear(key, tp) {
+      var data = comparisonCache, labels = data.map(function (d) { return d.jahr });
+      var field = key === 'Strombezug' ? 'Strom' : key === 'Photovoltaik' ? 'PV' : key;
+      var vals = data.map(function (d) { return key === 'Kaltwasser' ? Math.max(0, (d.Wasser || 0) - (d.Warmwasser || 0)) : (d[field] || 0) });
+      makeChart('chartDrillYear', labels, [{ label: tp.label, data: vals, backgroundColor: tp.color }]);
+    }
+    function loadComparison() {
+      Promise.all([fetch(BASE_URL + '/api/comparison').then(function (r) { return r.json() }), fetch(BASE_URL + '/api/longterm').then(function (r) { return r.json() })]).then(function (res) {
+        var data = res[0], lt = res[1]; comparisonCache = data;
+        var labels = data.map(function (d) { return d.jahr });
+        function ltLine(key) { return { label: 'Trend (' + (lt[key] && lt[key].direction || '') + ')', data: lt[key] && lt[key].trend_line || [], borderColor: cc().trend, backgroundColor: 'transparent', type: 'line', borderDash: [4, 4], pointRadius: 0, order: 0 } }
+        makeChart('chartYearStrom', labels, [{ label: 'Strom', data: data.map(function (d) { return d.Strom }), backgroundColor: '#e94560' }, ltLine('Strom')]);
+        makeChart('chartYearPV', labels, [{ label: 'PV', data: data.map(function (d) { return d.PV }), backgroundColor: '#f4d03f' }, ltLine('PV')]);
+        makeChart('chartYearGas', labels, [{ label: 'Gas', data: data.map(function (d) { return d.Gas }), backgroundColor: '#e67e22' }, ltLine('Gas')]);
+        makeChart('chartYearWasser', labels, [{ label: 'Warmwasser', data: data.map(function (d) { return d.Warmwasser || 0 }), backgroundColor: '#e74c3c', stack: 'w' }, { label: 'Kaltwasser', data: data.map(function (d) { return Math.max(0, (d.Wasser || 0) - (d.Warmwasser || 0)) }), backgroundColor: '#1abc9c', stack: 'w' }, ltLine('Wasser')], { stacked: true });
+
+        /* Kosten pro Jahr – einfache Balken: Kosten vs Vergütung + Netto-Linie */
+        var kostenNetto = data.map(function (d) { return d.kosten_netto || 0 });
+        var kostenBrutto = data.map(function (d) { return (d.kosten_strom || 0) + (d.kosten_gas || 0) + (d.kosten_wasser || 0) });
+        var kostenVerg = data.map(function (d) { return -(d.kosten_einspeisung || 0) });
+        var trendKosten = []; if (kostenNetto.length > 1) { var sx = 0, sy = 0, sxy = 0, sx2 = 0, nn = kostenNetto.length; for (var ii = 0; ii < nn; ii++) { sx += ii; sy += kostenNetto[ii]; sxy += ii * kostenNetto[ii]; sx2 += ii * ii } var dd = nn * sx2 - sx * sx; if (dd) { var sl = (nn * sxy - sx * sy) / dd, ic = (sy - sl * sx) / nn; for (var ii = 0; ii < nn; ii++) trendKosten.push(Math.round((sl * ii + ic) * 100) / 100) } }
+        makeChart('chartYearKosten', labels, [
+          { label: '+ Kosten Gesamt €', data: kostenBrutto, backgroundColor: '#e9456099', stack: 'kosten' },
+          { label: '- Vergütung €', data: kostenVerg, backgroundColor: '#2ecc7199', stack: 'kosten' },
+          { label: 'Netto €', data: kostenNetto, type: 'line', borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.3, order: 0 },
+          { label: 'Trend', data: trendKosten, type: 'line', borderColor: cc().trend, backgroundColor: 'transparent', borderDash: [4, 4], borderWidth: 2, pointRadius: 0, order: 0 }
+        ]);
+        function yearSum(id, vals, unit, dec) {
+          var n = vals.filter(function (v) { return v > 0 }).length || 1;
+          var total = vals.reduce(function (a, b) { return a + b }, 0);
+          var avg = total / n;
+          var last = vals[vals.length - 1] || 0;
+          var prev = vals.length > 1 ? vals[vals.length - 2] : 0;
+          var lastD = data[data.length - 1] || {};
+          var prevD = data.length > 1 ? data[data.length - 2] : {};
+          var lastMonate = lastD.monate || 12;
+          var prevMonate = prevD.monate || 12;
+          var el = document.getElementById(id); if (!el) return;
+          var items = [[fmt(avg, dec), '\u00d8 Jahr ' + unit], [fmt(Math.max.apply(null, vals), dec), 'H\u00f6chstes'], [fmt(Math.min.apply(null, vals.filter(function (v) { return v > 0 })), dec), 'Niedrigstes'], [fmt(last, dec), labels[labels.length - 1] + ' (' + lastMonate + ' Mon.)']];
+          /* Fairer Vergleich: nur wenn Vorjahr auch Daten hat */
+          if (prev > 0 && lastMonate < 12 && prevMonate >= 12) {
+            /* Laufendes Jahr: Hochrechnung auf 12 Monate und Vergleich */
+            var projected = lastMonate > 0 ? (last / lastMonate * 12) : 0;
+            var projPct = prev ? ((projected - prev) / prev * 100).toFixed(1) : null;
+            items.push([fmt(projected, dec), '\u2197 Hochrechnung ' + unit]);
+            if (projPct !== null) { var cls = projPct > 0 ? 'up' : 'down'; items.push(['<span class="' + cls + '">' + (projPct > 0 ? '+' : '') + projPct + '%</span>', 'Prognose gg\u00fc. ' + labels[labels.length - 2]]) }
+          } else if (prev > 0) {
+            var diffPct = ((last - prev) / prev * 100).toFixed(1);
+            var cls = diffPct > 0 ? 'up' : 'down';
+            items.push(['<span class="' + cls + '">' + (diffPct > 0 ? '+' : '') + diffPct + '%</span>', 'gg\u00fc. ' + labels[labels.length - 2]]);
+          }
+          el.innerHTML = items.map(function (it) { return '<div class="cs-item"><div class="cs-val">' + it[0] + '</div><div class="cs-lbl">' + it[1] + '</div></div>' }).join('');
+        }
+        yearSum('sumYearStrom', data.map(function (d) { return d.Strom || 0 }), 'kWh', 0);
+        yearSum('sumYearPV', data.map(function (d) { return d.PV || 0 }), 'kWh', 0);
+        yearSum('sumYearGas', data.map(function (d) { return d.Gas || 0 }), 'm\u00b3', 1);
+        yearSum('sumYearWasser', data.map(function (d) { return d.Wasser || 0 }), 'm\u00b3', 1);
+        yearSum('sumYearKosten', kostenNetto, '\u20ac', 0);
+
+        /* Effektive Stückkosten: Kosten / Verbrauch pro Jahr */
+        var unitStrom = data.map(function (d) { var v = d.Strom || 0; return v > 0 ? Math.round((d.kosten_strom || 0) / v * 10000) / 10000 : null });
+        var unitGas = data.map(function (d) { var v = d.Gas || 0; return v > 0 ? Math.round((d.kosten_gas || 0) / v * 100) / 100 : null });
+        var unitWasser = data.map(function (d) { var v = d.Wasser || 0; return v > 0 ? Math.round((d.kosten_wasser || 0) / v * 100) / 100 : null });
+        destroyChart('chartUnitCosts');
+        charts['chartUnitCosts'] = new Chart(document.getElementById('chartUnitCosts'), {
+          type: 'line',
+          data: {
+            labels: labels, datasets: [
+              { label: 'Strom €/kWh', data: unitStrom, borderColor: '#e94560', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, tension: 0.3, yAxisID: 'y' },
+              { label: 'Gas €/m³', data: unitGas, borderColor: '#e67e22', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, tension: 0.3, yAxisID: 'y' },
+              { label: 'Wasser €/m³', data: unitWasser, borderColor: '#3498db', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, tension: 0.3, yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { color: cc().text, boxWidth: 12 } } },
+            scales: {
+              x: { grid: { color: cc().grid }, ticks: { color: cc().axis } },
+              y: { position: 'left', title: { display: true, text: '€/kWh · €/m³ (Gas)', color: cc().axis }, grid: { color: cc().grid }, ticks: { color: cc().axis } },
+              y1: { position: 'right', title: { display: true, text: '€/m³ (Wasser)', color: cc().axis }, grid: { display: false }, ticks: { color: cc().axis } }
+            }
+          }
+        });
+        var lastUS = unitStrom.filter(function (v) { return v !== null }); lastUS = lastUS.length ? lastUS[lastUS.length - 1] : 0;
+        var lastUG = unitGas.filter(function (v) { return v !== null }); lastUG = lastUG.length ? lastUG[lastUG.length - 1] : 0;
+        var lastUW = unitWasser.filter(function (v) { return v !== null }); lastUW = lastUW.length ? lastUW[lastUW.length - 1] : 0;
+        var ucItems = [
+          [fmt(lastUS * 100, 1) + ' ct', 'Strom aktuell'],
+          [fmt(lastUG, 2) + ' \u20ac', 'Gas aktuell'],
+          [fmt(lastUW, 2) + ' \u20ac', 'Wasser aktuell']
+        ];
+        cs('sumUnitCosts', ucItems);
+
+        /* Preisentwicklung */
+        fetch(BASE_URL + '/api/costs').then(function (r) { return r.json() }).then(function (cp) {
+          if (!cp.years || !cp.years.length) return;
+          var pLabels = cp.years.map(String);
+          var c = cc();
+          var datasets = [];
+          if (cp.se) datasets.push({ label: 'Strom €/kWh', data: cp.se, borderColor: '#e94560', backgroundColor: '#e9456022', borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false, yAxisID: 'y' });
+          if (cp.ep) datasets.push({ label: 'Einspeisung €/kWh', data: cp.ep, borderColor: '#2ecc71', backgroundColor: '#2ecc7122', borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false, yAxisID: 'y' });
+          if (cp.gas) datasets.push({ label: 'Gas €/m³', data: cp.gas, borderColor: '#e67e22', backgroundColor: '#e67e2222', borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false, yAxisID: 'y' });
+          if (cp.wasser) datasets.push({ label: 'Wasser €/m³', data: cp.wasser, borderColor: '#3498db', backgroundColor: '#3498db22', borderWidth: 2, pointRadius: 3, tension: 0.3, fill: false, yAxisID: 'y1' });
+          var ctx = document.getElementById('chartPrices');
+          if (!ctx) return;
+          if (window._chartPrices) window._chartPrices.destroy();
+          window._chartPrices = new Chart(ctx, {
+            type: 'line',
+            data: { labels: pLabels, datasets: datasets },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { labels: { color: c.text, boxWidth: 12 } }, tooltip: { mode: 'index' } },
+              scales: {
+                x: { grid: { color: c.grid }, ticks: { color: c.axis } },
+                y: { position: 'left', title: { display: true, text: '€/kWh · €/m³ (Gas)', color: c.axis }, grid: { color: c.grid }, ticks: { color: c.axis } },
+                y1: { position: 'right', title: { display: true, text: '€/m³ (Wasser)', color: c.axis }, grid: { display: false }, ticks: { color: c.axis } }
+              }
+            }
+          });
+        }).catch(function (e) { console.warn('Preisentwicklung nicht geladen:', e) });
+      });
+    }
+    function showTab(tab) {
+      document.getElementById('tab-monat').style.display = tab === 'monat' ? '' : 'none';
+      document.getElementById('tab-jahr').style.display = tab === 'jahr' ? '' : 'none';
+      document.getElementById('tab-drill').style.display = 'none';
+      document.querySelectorAll('.tab-btn').forEach(function (b, i) { b.classList.toggle('active', (i === 0) === (tab === 'monat')) });
+      document.getElementById('rangeControls').style.display = tab === 'monat' ? '' : 'none';
+      localStorage.setItem('vd-tab', tab);
+      if (tab === 'jahr') loadComparison();
+      if (tab === 'monat') loadRange();
+    }
+
+    function getRange() {
+      var fy = document.getElementById('fromYear').value;
+      var fm = document.getElementById('fromMonth').value;
+      var ty = document.getElementById('toYear').value;
+      var tm = document.getElementById('toMonth').value;
+      if (!fy || !fm || !ty || !tm) return null;
+      return { from: fy + '-' + fm, to: ty + '-' + tm };
+    }
+
+    (function () {
+      var now = new Date(), curY = now.getFullYear(), curM = now.getMonth() + 1;
+      var MN = ['Jan', 'Feb', 'M\u00e4r', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+      // Jahre befuellen (2013 bis aktuell, aufsteigend)
+      ['fromYear', 'toYear'].forEach(function (id) {
+        var sel = document.getElementById(id);
+        for (var y = 2013; y <= curY; y++) {
+          var o = document.createElement('option'); o.value = y; o.textContent = y;
+          sel.appendChild(o);
+        }
+      });
+      // Monate befuellen
+      ['fromMonth', 'toMonth'].forEach(function (id) {
+        var sel = document.getElementById(id);
+        for (var m = 1; m <= 12; m++) {
+          var o = document.createElement('option');
+          o.value = ('0' + m).slice(-2);
+          o.textContent = MN[m - 1];
+          sel.appendChild(o);
+        }
+      });
+      // Defaults oder gespeicherte Werte wiederherstellen
+      var savedFY = localStorage.getItem('vd-fromYear');
+      var savedFM = localStorage.getItem('vd-fromMonth');
+      var savedTY = localStorage.getItem('vd-toYear');
+      var savedTM = localStorage.getItem('vd-toMonth');
+      var savedPrev = localStorage.getItem('vd-showPrev');
+      var savedTab = localStorage.getItem('vd-tab');
+
+      document.getElementById('fromYear').value = savedFY || curY;
+      document.getElementById('fromMonth').value = savedFM || '01';
+      document.getElementById('toYear').value = savedTY || curY;
+      document.getElementById('toMonth').value = savedTM || ('0' + curM).slice(-2);
+      document.getElementById('showPrev').checked = savedPrev === '1';
+
+      if (savedTab === 'jahr') {
+        showTab('jahr');
+      } else {
+        loadRange();
+      }
+    })();
+  </script>
+  <footer
+    style="margin-top:24px;padding:12px 0;border-top:1px solid var(--border);text-align:center;font-size:.68rem;color:var(--text2)">
+    home-verbrauchsdaten v2.3.0 &middot; HTML 1.0 &middot; CSS 1.0 &middot; JS 1.0 &middot; ts={{ cache_ts }}
+  </footer>
+</body>
+
+</html>

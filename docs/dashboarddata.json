@@ -1,0 +1,308 @@
+{
+  "generated": "2026-05-23T08:16:03.263732",
+  "latest": {
+    "id": 159,
+    "timestamp": "2026-03-31 00:00:00",
+    "jahr": 2026,
+    "monat": 3,
+    "Tagstrom": 72.92,
+    "Nachtstrom": 102.94,
+    "Photovoltaik": 340.22,
+    "Strombezug": 175.86,
+    "Einspeisung": 230.02,
+    "Gas": 0,
+    "Wasser": 0.36,
+    "Warmwasser": 0.09
+  },
+  "comparison": [
+    {
+      "jahr": 2013,
+      "Strom": 2964.4,
+      "PV": 364.5,
+      "Einspeisung": 364.5,
+      "Gas": 0,
+      "Wasser": 0,
+      "Warmwasser": 0,
+      "kosten_strom": 563.24,
+      "kosten_einspeisung": 21.87,
+      "kosten_gas": 0,
+      "kosten_wasser": 0,
+      "kosten_netto": 541.37,
+      "monate": 12
+    },
+    {
+      "jahr": 2014,
+      "Strom": 5717.1,
+      "PV": 2831.5,
+      "Einspeisung": 2831.5,
+      "Gas": 0,
+      "Wasser": 0,
+      "Warmwasser": 0,
+      "kosten_strom": 971.91,
+      "kosten_einspeisung": 396.41,
+      "kosten_gas": 0,
+      "kosten_wasser": 0,
+      "kosten_netto": 575.5,
+      "monate": 12
+    },
+    {
+      "jahr": 2015,
+      "Strom": 5305.2,
+      "PV": 2458.3,
+      "Einspeisung": 2458.3,
+      "Gas": 1041.28,
+      "Wasser": 0,
+      "Warmwasser": 0,
+      "kosten_strom": 742.73,
+      "kosten_einspeisung": 344.16,
+      "kosten_gas": 656.01,
+      "kosten_wasser": 0,
+      "kosten_netto": 1054.58,
+      "monate": 12
+    },
+    {
+      "jahr": 2016,
+      "Strom": 5650.3,
+      "PV": 2245.6,
+      "Einspeisung": 2245.6,
+      "Gas": 932.85,
+      "Wasser": 117.06,
+      "Warmwasser": 26.93,
+      "kosten_strom": 1017.05,
+      "kosten_einspeisung": 314.38,
+      "kosten_gas": 699.64,
+      "kosten_wasser": 682.46,
+      "kosten_netto": 2084.77,
+      "monate": 12
+    },
+    {
+      "jahr": 2017,
+      "Strom": 5048.2,
+      "PV": 2321.5,
+      "Einspeisung": 2321.5,
+      "Gas": 1281.21,
+      "Wasser": 121.41,
+      "Warmwasser": 27.93,
+      "kosten_strom": 807.71,
+      "kosten_einspeisung": 325.01,
+      "kosten_gas": 538.11,
+      "kosten_wasser": 586.41,
+      "kosten_netto": 1607.22,
+      "monate": 12
+    },
+    {
+      "jahr": 2018,
+      "Strom": 4501,
+      "PV": 2706.8,
+      "Einspeisung": 2706.8,
+      "Gas": 1011.05,
+      "Wasser": 113.98,
+      "Warmwasser": 26.22,
+      "kosten_strom": 630.14,
+      "kosten_einspeisung": 162.41,
+      "kosten_gas": 556.08,
+      "kosten_wasser": 594.98,
+      "kosten_netto": 1618.79,
+      "monate": 12
+    },
+    {
+      "jahr": 2019,
+      "Strom": 4649.7,
+      "PV": 2190.2,
+      "Einspeisung": 2190.2,
+      "Gas": 1033.15,
+      "Wasser": 96.19,
+      "Warmwasser": 22.13,
+      "kosten_strom": 790.45,
+      "kosten_einspeisung": 131.41,
+      "kosten_gas": 630.22,
+      "kosten_wasser": 550.21,
+      "kosten_netto": 1839.47,
+      "monate": 12
+    },
+    {
+      "jahr": 2020,
+      "Strom": 4512.23,
+      "PV": 2319.75,
+      "Einspeisung": 2319.75,
+      "Gas": 939.42,
+      "Wasser": 105.54,
+      "Warmwasser": 24.27,
+      "kosten_strom": 812.2,
+      "kosten_einspeisung": 139.19,
+      "kosten_gas": 526.08,
+      "kosten_wasser": 545.64,
+      "kosten_netto": 1744.73,
+      "monate": 12
+    },
+    {
+      "jahr": 2021,
+      "Strom": 4286.81,
+      "PV": 2070,
+      "Einspeisung": 2070,
+      "Gas": 1049.54,
+      "Wasser": 116.83,
+      "Warmwasser": 28.71,
+      "kosten_strom": 814.49,
+      "kosten_einspeisung": 124.2,
+      "kosten_gas": 650.71,
+      "kosten_wasser": 632.05,
+      "kosten_netto": 1973.05,
+      "monate": 12
+    },
+    {
+      "jahr": 2022,
+      "Strom": 3491.39,
+      "PV": 2308.38,
+      "Einspeisung": 2308.38,
+      "Gas": 837.77,
+      "Wasser": 107.21,
+      "Warmwasser": 27.94,
+      "kosten_strom": 733.19,
+      "kosten_einspeisung": 184.67,
+      "kosten_gas": 527.8,
+      "kosten_wasser": 663.63,
+      "kosten_netto": 1739.95,
+      "monate": 12
+    },
+    {
+      "jahr": 2023,
+      "Strom": 3355.16,
+      "PV": 2176.04,
+      "Einspeisung": 2176.04,
+      "Gas": 721.57,
+      "Wasser": 87.97,
+      "Warmwasser": 24.33,
+      "kosten_strom": 570.38,
+      "kosten_einspeisung": 500.49,
+      "kosten_gas": 945.26,
+      "kosten_wasser": 645.7,
+      "kosten_netto": 1660.85,
+      "monate": 12
+    },
+    {
+      "jahr": 2024,
+      "Strom": 3406.57,
+      "PV": 3426.82,
+      "Einspeisung": 2150.14,
+      "Gas": 697.21,
+      "Wasser": 82.45,
+      "Warmwasser": 23.8,
+      "kosten_strom": 613.18,
+      "kosten_einspeisung": 301.02,
+      "kosten_gas": 878.48,
+      "kosten_wasser": 541.7,
+      "kosten_netto": 1732.34,
+      "monate": 12
+    },
+    {
+      "jahr": 2025,
+      "Strom": 3440.03,
+      "PV": 3956.11,
+      "Einspeisung": 2283.39,
+      "Gas": 445.15,
+      "Wasser": 89,
+      "Warmwasser": 24.86,
+      "kosten_strom": 791.21,
+      "kosten_einspeisung": 205.51,
+      "kosten_gas": 560.89,
+      "kosten_wasser": 620.33,
+      "kosten_netto": 1766.92,
+      "monate": 12
+    },
+    {
+      "jahr": 2026,
+      "Strom": 856.65,
+      "PV": 580.39,
+      "Einspeisung": 320.79,
+      "Gas": 178.6,
+      "Wasser": 10.14,
+      "Warmwasser": 3.42,
+      "kosten_strom": 197.03,
+      "kosten_einspeisung": 28.87,
+      "kosten_gas": 225.04,
+      "kosten_wasser": 70.68,
+      "kosten_netto": 463.88,
+      "monate": 3
+    }
+  ],
+  "trend": {
+    "Strombezug": {
+      "trend_line": [413.28, 285.55, 157.82],
+      "forecast": {
+        "forecast": 4287.21,
+        "confidence": 25
+      }
+    },
+    "Photovoltaik": {
+      "trend_line": [67.08, 193.46, 319.85],
+      "forecast": {
+        "forecast": 2701.4,
+        "confidence": 25
+      }
+    },
+    "Einspeisung": {
+      "trend_line": [1.02, 106.93, 212.85],
+      "forecast": {
+        "forecast": 2234.76,
+        "confidence": 25
+      }
+    },
+    "Gas": {
+      "trend_line": [119.85, 59.53, -0.78],
+      "forecast": {
+        "forecast": 726.61,
+        "confidence": 17
+      }
+    },
+    "Wasser": {
+      "trend_line": [6.79, 3.38, -0.04],
+      "forecast": {
+        "forecast": 73.49,
+        "confidence": 25
+      }
+    },
+    "Warmwasser": {
+      "trend_line": [2.37, 1.14, -0.08],
+      "forecast": {
+        "forecast": 18.94,
+        "confidence": 25
+      }
+    }
+  },
+  "longterm": {
+    "years": [2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026],
+    "Strom": {
+      "slope": -206.96,
+      "trend_line": [5429.86, 5222.9, 5015.94, 4808.98, 4602.02, 4395.06, 4188.1, 3981.14, 3774.19, 3567.23, 3360.27, 3153.31, 2946.35, 2739.39],
+      "direction": "fallend"
+    },
+    "PV": {
+      "slope": 47.39,
+      "trend_line": [1974.56, 2021.94, 2069.33, 2116.71, 2164.1, 2211.48, 2258.87, 2306.26, 2353.64, 2401.03, 2448.41, 2495.8, 2543.19, 2590.57],
+      "direction": "steigend"
+    },
+    "Gas": {
+      "slope": 0.98,
+      "trend_line": [719.95, 720.93, 721.92, 722.9, 723.88, 724.87, 725.85, 726.83, 727.82, 728.8, 729.78, 730.77, 731.75, 732.73],
+      "direction": "steigend"
+    },
+    "Wasser": {
+      "slope": 3.51,
+      "trend_line": [52.04, 55.55, 59.06, 62.56, 66.07, 69.58, 73.09, 76.6, 80.1, 83.61, 87.12, 90.63, 94.14, 97.64],
+      "direction": "steigend"
+    },
+    "Warmwasser": {
+      "slope": 1.15,
+      "trend_line": [11.13, 12.28, 13.43, 14.58, 15.73, 16.88, 18.03, 19.19, 20.34, 21.49, 22.64, 23.79, 24.94, 26.09],
+      "direction": "steigend"
+    }
+  },
+  "costs": {
+    "years": [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+    "se": [0.1, 0.16, 0.19, 0.17, 0.14, 0.18, 0.16, 0.14, 0.17, 0.18, 0.19, 0.21, 0.17, 0.18, 0.23],
+    "ep": [0, 0, 0.06, 0.14, 0.14, 0.14, 0.14, 0.06, 0.06, 0.06, 0.06, 0.08, 0.23, 0.14, 0.09],
+    "gas": [null, 0.63, 0.62, 0.52, 0.63, 0.75, 0.42, 0.55, 0.61, 0.56, 0.62, 0.63, 1.31, 1.26, null],
+    "wasser": [null, 5.93, 5.93, 5.91, 5.9, 5.83, 4.83, 5.22, 5.72, 5.17, 5.41, 6.19, 7.34, 6.57, 6.97]
+  }
+}

@@ -1,0 +1,42 @@
+# Sensor-Definitionen für MQTT / Home Assistant Discovery
+# key: [name, unit, icon]
+
+device:
+  identifiers: ["home_verbrauchsdaten"]
+  name: "Verbrauchsdaten"
+  model: "CSV Import"
+  manufacturer: "HomeApp"
+
+sensors:
+  strombezug:
+    name: "Strombezug"
+    unit: "kWh"
+    icon: "mdi:lightning-bolt"
+  einspeisung:
+    name: "Einspeisung"
+    unit: "kWh"
+    icon: "mdi:solar-power"
+  photovoltaik:
+    name: "Photovoltaik"
+    unit: "kWh"
+    icon: "mdi:solar-panel"
+  tagstrom:
+    name: "Tagstrom"
+    unit: "kWh"
+    icon: "mdi:weather-sunny"
+  nachtstrom:
+    name: "Nachtstrom"
+    unit: "kWh"
+    icon: "mdi:weather-night"
+  gas:
+    name: "Gas"
+    unit: "m³"
+    icon: "mdi:fire"
+  wasser:
+    name: "Wasser"
+    unit: "m³"
+    icon: "mdi:water"
+  warmwasser:
+    name: "Warmwasser"
+    unit: "m³"
+    icon: "mdi:water-thermometer"
