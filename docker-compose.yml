@@ -10,7 +10,7 @@ services:
     volumes:
       - ${PWD}/data:/app/data
       - ${PWD}/config:/app/config
-      - ${PWD}/frontend:/app/frontend
+      - ${PWD}/frontend:/app/app/frontend
       - ${PWD}/logs:/app/logs
 
     env_file:
