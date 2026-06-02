@@ -26,7 +26,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/data/import/done /app/logs
+RUN mkdir -p /app/data/import/done /app/logs /app/frontend/static
 
 EXPOSE 5055
 

@@ -70,6 +70,12 @@ LOG_BACKUP_COUNT = int(os.getenv("LOG_BACKUP_COUNT", 3))
 HA_WEBHOOK_URL = os.getenv("HA_WEBHOOK_URL", "")
 HA_WEBHOOK_ID = os.getenv("HA_WEBHOOK_ID", "")
 
+# ----------- KPI Dashboard -----------
+KPI_APP_ID = os.getenv("KPI_APP_ID", "hc_vbda")
+KPI_APP_NAME = os.getenv("KPI_APP_NAME", "Verbrauchsdaten")
+KPI_ICON = os.getenv("KPI_ICON", "bolt")
+KPI_URL = os.getenv("KPI_URL", "http://nuc:5055")
+
 # ----------- Datumsformate -----------
 _DATEFORMAT = "%Y-%m-%d %H:%M:%S"
 _DATEFORMAT_TS = "%Y-%m-%dT%H:%M:%S"
