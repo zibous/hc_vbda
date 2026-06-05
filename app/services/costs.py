@@ -82,6 +82,7 @@ def get_gas_price(jahr: int, monat: int) -> float:
 
 def calc_month_costs(month_data: dict) -> dict:
     """Berechnet Kosten für einen Monatsdatensatz."""
+
     jahr = month_data.get("jahr", 2025)
     monat = month_data.get("monat", 1)
 
