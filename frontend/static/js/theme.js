@@ -1,4 +1,4 @@
-// theme.js – Theme & Background Color Management
+// theme.js – Theme & Management
 // =================================================
 
 import { state } from './state.js';
@@ -6,20 +6,37 @@ import { state } from './state.js';
 export function initTheme() {
   applyTheme();
   setupBgPicker();
+
+  // Globaler Klick-Event-Listener für den Footer-Link
+  document.addEventListener('click', (event) => {
+    if (event.target && event.target.id === 'themeToggleFooter') {
+      toggleTheme();
+    }
+  });
 }
 
 export function applyTheme() {
   document.documentElement.classList.remove('light-early');
   document.documentElement.setAttribute('data-theme', state.darkMode ? 'dark' : 'light');
   document.body.classList.toggle('light', !state.darkMode);
-  document.getElementById('themeBtn').textContent = state.darkMode ? '🌙' : '☀️';
+
+  // Text im Footer passend zum Zustand setzen
+  const footerBtn = document.getElementById('themeToggleFooter');
+  if (footerBtn) {
+    footerBtn.innerHTML = state.darkMode ? '☀️ Helles Design' : '🌙 Dunkles Design';
+  }
+
+  // Synchronisation für beide Dashboard-Typen
   localStorage.setItem('vd-theme', state.darkMode ? 'dark' : 'light');
-  applyBgColor();
+  localStorage.setItem('health-theme', state.darkMode ? 'dark' : 'light');
 }
 
 export function toggleTheme() {
   state.darkMode = !state.darkMode;
   applyTheme();
+  if (state.rangeCache && typeof renderMonthView === 'function') {
+    renderMonthView(state.rangeCache, state.prevRangeCache);
+  }
 }
 
 /** Gibt aktuelle Theme-Farben für Chart.js zurück */
@@ -43,31 +60,12 @@ function applyBgVars(hex) {
   const luminance = (r * 299 + g * 587 + b * 114) / 1000;
   const light = luminance > 128;
   const f = light ? -1 : 1;
-  // Bei sehr dunklen Hintergründen stärker aufhellen für besseren Kontrast
   const boost = luminance < 30 ? 1.5 : 1;
   const adj = (v, a) => Math.max(0, Math.min(255, v + Math.round(a * f * boost)));
   const rgb2 = (a) => `rgb(${adj(r, a)},${adj(g, a)},${adj(b, a)})`;
   const d = document.documentElement.style;
   d.setProperty('--bg', hex);
-  // d.setProperty('--bg2', rgb2(22));
-  // d.setProperty('--bg3', rgb2(40));
   d.setProperty('--border', rgb2(55));
-}
-
-function applyBgColor() {
-  const saved = localStorage.getItem('vd-bg');
-  const picker = document.getElementById('bgPicker');
-  if (saved) {
-    applyBgVars(saved);
-    if (picker) picker.value = saved;
-  } else {
-    const d = document.documentElement.style;
-    d.removeProperty('--bg');
-    d.removeProperty('--bg2');
-    d.removeProperty('--bg3');
-    d.removeProperty('--border');
-    if (picker) picker.value = state.darkMode ? '#1a1a2e' : '#f0f2f5';
-  }
 }
 
 function setupBgPicker() {
@@ -86,8 +84,6 @@ function setupBgPicker() {
     localStorage.removeItem('vd-bg');
     const d = document.documentElement.style;
     d.removeProperty('--bg');
-    d.removeProperty('--bg2');
-    d.removeProperty('--bg3');
     d.removeProperty('--border');
     if (picker) picker.value = state.darkMode ? '#1a1a2e' : '#f0f2f5';
   });

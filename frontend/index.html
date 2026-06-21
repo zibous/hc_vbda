@@ -11,15 +11,28 @@
 </head>
 <body>
 
-  <div class="header">
-      <div class="title-info">
-          <h1 id="title">Verbrauchsdaten</h1>
-          <div class="subtitle" id="subtitle">&#9889; Historiendaten seit 2013</div>
-      </div>
-      <div class="header-right">
-          <span id="header-update" style="font-size:.72rem;color:var(--text-muted)"></span>
-          <button class="icon-btn" id="themeBtn" title="Hell/Dunkel">&#x1F319;</button>
-      </div>
+    <div class="header" style="position: relative; padding-right: 20px;">
+        <div class="title-info">
+            <!-- 🌟 HIER NEU: Titel farblich passend zu Strom/Energie (Gelb/Cyan) -->
+            <h1 id="title"><span style="color: #eab308;">Verbrauchs</span><span style="color: #06b6d4;">daten</span></h1>
+            <div class="subtitle" id="subtitle">⚡ Historiendaten seit 2013</div>
+        </div>
+        <div class="header-right">
+            <span id="header-update" style="font-size:.72rem;color:var(--text-muted)"></span>
+        </div>
+        <div class="header-bg-wrapper" style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 1;">
+          <svg style="width: auto; height: 75px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55;" viewBox="0 0 800 200">
+            <!-- ⚙️ Zahnrad links (Symbol für Technik/Historie in dezentem Cyan) -->
+            <path d="M 175 100 C 175 86, 186 75, 200 75 C 214 75, 225 86, 225 100 C 225 114, 214 125, 200 125 C 186 125, 175 114, 175 100 Z" stroke="#06b6d4" stroke-width="3" />
+            <path d="M 200 65 L 200 75 M 200 125 L 200 135 M 165 100 L 175 100 M 225 100 L 235 100 M 175 75 L 182 82 M 218 118 L 225 125 M 175 125 L 182 118 M 218 82 L 225 75" stroke="#06b6d4" stroke-width="4" />
+            <!-- ⚡ Verbindungslinie & Puls -->
+            <path d="M 50 100 L 150 100 M 240 100 L 290 100 L 305 100 L 315 40 L 330 160 L 345 30 L 360 130 L 370 100 L 410 100" stroke="currentColor" stroke-width="5" />
+            <path d="M 410 100 L 460 100 L 470 70 L 485 150 L 500 20 L 515 120 L 525 100 L 580 100" stroke="currentColor" stroke-width="5" />
+            <!-- ⚡ Großer Energie-Blitz rechts (Kräftiges Strom-Gelb) -->
+            <path d="M 650 30 L 610 110 L 645 110 L 630 180 L 680 90 L 645 90 Z" stroke="#eab308" fill="#eab308" fill-opacity="0.15" stroke-width="4" stroke-linejoin="miter" />
+            <path d="M 700 100 L 750 100" stroke="currentColor" stroke-width="5" />
+          </svg>
+        </div>
   </div>
 
   <div class="controls" id="controls">
@@ -143,7 +156,9 @@
   </div>
 
   <footer class="footer">
-    home-verbrauchsdaten v2.3.0 &middot; ESM &middot; <span id="footerTime"></span>
+      Historien-Verbrauchsdaten seit 2013
+      <span style="margin: 0 8px; color: var(--border);">|</span>
+      <span id="themeToggleFooter" style="cursor:pointer; font-weight:500; text-decoration:underline;">🌓 Design wechseln</span>
   </footer>
 
   <script type="module" src="static/js/main.js"></script>

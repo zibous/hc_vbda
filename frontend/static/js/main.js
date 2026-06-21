@@ -50,22 +50,26 @@ function initControls() {
   // Jahre befüllen
   ['fromYear', 'toYear'].forEach(id => {
     const sel = document.getElementById(id);
-    for (let y = 2013; y <= curY; y++) {
-      const o = document.createElement('option');
-      o.value = y;
-      o.textContent = y;
-      sel.appendChild(o);
+    if (sel) {
+      for (let y = 2013; y <= curY; y++) {
+        const o = document.createElement('option');
+        o.value = y;
+        o.textContent = y;
+        sel.appendChild(o);
+      }
     }
   });
 
   // Monate befüllen
   ['fromMonth', 'toMonth'].forEach(id => {
     const sel = document.getElementById(id);
-    for (let m = 1; m <= 12; m++) {
-      const o = document.createElement('option');
-      o.value = String(m).padStart(2, '0');
-      o.textContent = MONTHS[m - 1];
-      sel.appendChild(o);
+    if (sel) {
+      for (let m = 1; m <= 12; m++) {
+        const o = document.createElement('option');
+        o.value = String(m).padStart(2, '0');
+        o.textContent = MONTHS[m - 1];
+        sel.appendChild(o);
+      }
     }
   });
 
@@ -76,23 +80,24 @@ function initControls() {
   const savedTM = localStorage.getItem('vd-toMonth');
   const savedPrev = localStorage.getItem('vd-showPrev');
 
-  document.getElementById('fromYear').value = savedFY || curY;
-  document.getElementById('fromMonth').value = savedFM || '01';
-  document.getElementById('toYear').value = savedTY || curY;
-  document.getElementById('toMonth').value = savedTM || String(now.getMonth() + 1).padStart(2, '0');
-  document.getElementById('showPrev').checked = savedPrev === '1';
+  const fYEl = document.getElementById('fromYear');
+  const fMEl = document.getElementById('fromMonth');
+  const tYEl = document.getElementById('toYear');
+  const tMEl = document.getElementById('toMonth');
+  const sPEl = document.getElementById('showPrev');
 
-  // Event Listeners
+  if (fYEl) fYEl.value = savedFY || curY;
+  if (fMEl) fMEl.value = savedFM || '01';
+  if (tYEl) tYEl.value = savedTY || curY;
+  if (tMEl) tMEl.value = savedTM || String(now.getMonth() + 1).padStart(2, '0');
+  if (sPEl) sPEl.checked = savedPrev === '1';
+
+  // Event Listeners absolut null-pointer-sicher binden
   ['fromYear', 'fromMonth', 'toYear', 'toMonth'].forEach(id => {
-    document.getElementById(id).addEventListener('change', loadRange);
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', loadRange);
   });
-  document.getElementById('showPrev').addEventListener('change', loadRange);
-
-  // Theme Toggle
-  document.getElementById('themeBtn').addEventListener('click', () => {
-    toggleTheme();
-    if (state.rangeCache) renderMonthView(state.rangeCache, state.prevRangeCache);
-  });
+  if (sPEl) sPEl.addEventListener('change', loadRange);
 }
 
 // ─── Tab Navigation ─────────────────────────────────────
@@ -105,10 +110,16 @@ function initTabs() {
 
 function showTab(tab) {
   state.currentTab = tab;
-  document.getElementById('tab-monat').style.display = tab === 'monat' ? '' : 'none';
-  document.getElementById('tab-jahr').style.display = tab === 'jahr' ? '' : 'none';
-  document.getElementById('tab-drill').style.display = 'none';
-  document.getElementById('rangeControls').style.display = tab === 'monat' ? '' : 'none';
+
+  const tM = document.getElementById('tab-monat');
+  const tJ = document.getElementById('tab-jahr');
+  const tD = document.getElementById('tab-drill');
+  const rC = document.getElementById('rangeControls');
+
+  if (tM) tM.style.display = tab === 'monat' ? '' : 'none';
+  if (tJ) tJ.style.display = tab === 'jahr' ? '' : 'none';
+  if (tD) tD.style.display = 'none';
+  if (rC) rC.style.display = tab === 'monat' ? '' : 'none';
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -120,7 +131,6 @@ function showTab(tab) {
     if (state.dashboardData) {
       renderYearView();
     } else {
-      // Falls Daten noch nicht da, warten und dann rendern
       loadDashboardData().then(() => renderYearView());
     }
   }
@@ -130,14 +140,16 @@ function showTab(tab) {
 // ─── Drill-Down ─────────────────────────────────────────
 
 function initDrill() {
-  // Delegate click auf Stats
-  document.getElementById('stats').addEventListener('click', (e) => {
-    const stat = e.target.closest('.stat[data-drill]');
-    if (stat) drillDown(stat.dataset.drill);
-  });
+  const stats = document.getElementById('stats');
+  if (stats) {
+    stats.addEventListener('click', (e) => {
+      const stat = e.target.closest('.stat[data-drill]');
+      if (stat) drillDown(stat.dataset.drill);
+    });
+  }
 
-  // Zurück-Button
-  document.getElementById('drillBack').addEventListener('click', () => showTab('monat'));
+  const dB = document.getElementById('drillBack');
+  if (dB) dB.addEventListener('click', () => showTab('monat'));
 }
 
 // ─── Load Range Data ────────────────────────────────────
@@ -146,21 +158,29 @@ async function loadRange() {
   const range = getRange();
   if (!range) return;
 
-  // Korrektur: "Bis" darf nicht vor "Von" liegen
   if (range.to < range.from) {
-    document.getElementById('toYear').value = document.getElementById('fromYear').value;
-    document.getElementById('toMonth').value = document.getElementById('fromMonth').value;
+    const fY = document.getElementById('fromYear');
+    const fM = document.getElementById('fromMonth');
+    const tY = document.getElementById('toYear');
+    const tM = document.getElementById('toMonth');
+    if (tY && fY) tY.value = fY.value;
+    if (tM && fM) tM.value = fM.value;
   }
 
   const r = getRange();
   if (!r) return;
 
-  // Einstellungen speichern
-  localStorage.setItem('vd-fromYear', document.getElementById('fromYear').value);
-  localStorage.setItem('vd-fromMonth', document.getElementById('fromMonth').value);
-  localStorage.setItem('vd-toYear', document.getElementById('toYear').value);
-  localStorage.setItem('vd-toMonth', document.getElementById('toMonth').value);
-  localStorage.setItem('vd-showPrev', document.getElementById('showPrev').checked ? '1' : '0');
+  const fYVal = document.getElementById('fromYear')?.value || '';
+  const fMVal = document.getElementById('fromMonth')?.value || '';
+  const tYVal = document.getElementById('toYear')?.value || '';
+  const tMVal = document.getElementById('toMonth')?.value || '';
+  const sPCheck = document.getElementById('showPrev')?.checked ? '1' : '0';
+
+  localStorage.setItem('vd-fromYear', fYVal);
+  localStorage.setItem('vd-fromMonth', fMVal);
+  localStorage.setItem('vd-toYear', tYVal);
+  localStorage.setItem('vd-toMonth', tMVal);
+  localStorage.setItem('vd-showPrev', sPCheck);
 
   try {
     const [data, prevData] = await Promise.all([
@@ -182,16 +202,16 @@ async function loadRange() {
 }
 
 function getRange() {
-  const fy = document.getElementById('fromYear').value;
-  const fm = document.getElementById('fromMonth').value;
-  const ty = document.getElementById('toYear').value;
-  const tm = document.getElementById('toMonth').value;
+  const fy = document.getElementById('fromYear')?.value;
+  const fm = document.getElementById('fromMonth')?.value;
+  const ty = document.getElementById('toYear')?.value;
+  const tm = document.getElementById('toMonth')?.value;
   if (!fy || !fm || !ty || !tm) return null;
   return { from: `${fy}-${fm}`, to: `${ty}-${tm}` };
 }
 
 function showPrev() {
-  return document.getElementById('showPrev').checked;
+  return document.getElementById('showPrev')?.checked || false;
 }
 
 async function fetchPrevRange(from, to) {
@@ -201,7 +221,6 @@ async function fetchPrevRange(from, to) {
 }
 
 // ─── App Info ───────────────────────────────────────────
-
 console.info(
   '%c ⚡ Verbrauchsdaten Dashboard %c ESM v2.3.0 ',
   'color:#fff;background:#e94560;padding:4px 8px;border-radius:4px 0 0 4px;font-size:11px',
