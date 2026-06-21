@@ -10,6 +10,7 @@ export function initTheme() {
 
 export function applyTheme() {
   document.documentElement.classList.remove('light-early');
+  document.documentElement.setAttribute('data-theme', state.darkMode ? 'dark' : 'light');
   document.body.classList.toggle('light', !state.darkMode);
   document.getElementById('themeBtn').textContent = state.darkMode ? '🌙' : '☀️';
   localStorage.setItem('vd-theme', state.darkMode ? 'dark' : 'light');

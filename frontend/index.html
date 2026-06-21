@@ -11,7 +11,16 @@
 </head>
 <body>
 
-  <h1>&#9889; Verbrauchsdaten</h1>
+  <div class="header">
+      <div class="title-info">
+          <h1 id="title">Verbrauchsdaten</h1>
+          <div class="subtitle" id="subtitle">&#9889; Historiendaten seit 2013</div>
+      </div>
+      <div class="header-right">
+          <span id="header-update" style="font-size:.72rem;color:var(--text-muted)"></span>
+          <button class="icon-btn" id="themeBtn" title="Hell/Dunkel">&#x1F319;</button>
+      </div>
+  </div>
 
   <div class="controls" id="controls">
     <button class="tab-btn active" data-tab="monat">Monatsansicht</button>
@@ -26,12 +35,6 @@
         <input type="checkbox" id="showPrev"> Vorperiode
       </label>
     </span>
-    <div class="settings-group">
-      <button class="icon-btn" id="themeBtn" title="Hell/Dunkel">&#x1F319;</button>
-      <button class="icon-btn" id="bgPickerBtn" title="Hintergrundfarbe">&#x1F3A8;</button>
-      <input type="color" id="bgPicker">
-      <button id="bgReset" title="Farbe zur&uuml;cksetzen">&circlearrowleft;</button>
-    </div>
   </div>
 
   <!-- Tab: Monatsansicht -->

@@ -40,7 +40,46 @@ body {
 }
 
 /* --- Typography --- */
-h1 { color: var(--accent); margin-bottom: 16px; font-size: 1.4rem; }
+h1.test { color: var(--accent); margin-bottom: 16px; font-size: 1.4rem; }
+
+
+.header {
+    position: sticky;
+    top: -16px;
+    padding: 0 24px;
+    height: 120px;
+    width: calc(100% + 32px);
+    margin-left: -16px;
+    margin-right: -16px;
+    z-index: 1000;
+    background: var(--card-bg);
+    box-sizing: border-box;
+    margin-bottom: 3rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between
+}
+
+.header .title-info {
+    padding-bottom: 1.5rem
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 1.5rem
+}
+
+.header #title {
+    color: var(--accent);
+    font-size: 2.0rem
+}
+
+.header .subtitle {
+    font-size: .9rem
+}
+
 
 /* --- Controls --- */
 .controls {
@@ -447,9 +486,22 @@ canvas { width: 100% !important; height: 100% !important; }
 /* --- Footer --- */
 .footer {
   margin-top: 24px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 12px 24px;
+  background: var(--card-bg);
   text-align: center;
   font-size: .68rem;
   color: var(--text2);
+}
+
+
+.ds-custom input[type="date"]::-webkit-calendar-picker-indicator { 
+    filter: invert(var(--is-dark, 1));
+    cursor: pointer; 
+}
+
+[data-theme="dark"]  .ds-custom input[type="date"]::-webkit-calendar-picker-indicator { 
+    filter: invert(1); 
+    cursor: pointer; 
 }
