@@ -73,7 +73,7 @@ h1.test { color: var(--accent); margin-bottom: 16px; font-size: 1.4rem; }
 
 .header #title {
     color: var(--accent);
-    font-size: 2.0rem
+    font-size: 2.5rem
 }
 
 .header .subtitle {
