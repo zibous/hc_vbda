@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.core.config import KPI_APP_ID, KPI_APP_NAME, KPI_ICON, KPI_URL
 from app.core.logging import setup_logger
-from app.schemas.kpi import KpiHero, KpiIndicator, KpiResponse
+from app.schemas.kpi import KpiHero, KpiIndicator, KpiMetric, KpiResponse
 from app.services.costs import calc_month_costs
 from app.services.database import get_latest_month, get_months, get_year_summary
 
@@ -96,4 +96,10 @@ class KpiService:
                 values=sparkline,
                 trend_pct=trend_pct,
             ),
+            metrics=[
+                KpiMetric(label="Strom", value=int(jahr_strom), unit="kWh"),
+                KpiMetric(label="Gas", value=int(jahr_gas), unit="kWh"),
+                KpiMetric(label="PV", value=int(jahr_pv), unit="kWh"),
+                KpiMetric(label="Kosten/Monat", value=round(kosten_gesamt, 1), unit="€"),
+            ],
         )
