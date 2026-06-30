@@ -95,6 +95,7 @@ class KpiService:
                 type="sparkline",
                 values=sparkline,
                 trend_pct=trend_pct,
+                period=f"{len(sparkline)} Monate",
             ),
             metrics=[
                 KpiMetric(label="Strom", value=int(jahr_strom), unit="kWh"),

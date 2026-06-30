@@ -13,6 +13,7 @@ class KpiIndicator(BaseModel):
     values: list[float] | None = None
     zones: list[dict[str, Any]] | None = None
     trend_pct: float | None = None
+    period: str = ""  # z.B. "5 Monate", "7 Tage"
 
 
 class KpiHero(BaseModel):
