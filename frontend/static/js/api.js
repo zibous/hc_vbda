@@ -21,3 +21,12 @@ export async function fetchRange(from, to) {
   if (!res.ok) throw new Error(`API error: ${res.status}`);
   return res.json();
 }
+
+/**
+ * Lädt monatlich aggregierte Tageswerte (Collector) für ein Jahr.
+ */
+export async function fetchMonthlyReadings(year) {
+  const res = await fetch(`${BASE}api/collector/monthly?year=${year}`);
+  if (!res.ok) throw new Error(`API error: ${res.status}`);
+  return res.json();
+}

@@ -67,6 +67,33 @@ health: ## Check health endpoint
 	@curl -sf http://localhost:5055/api/health | python3 -m json.tool || echo "UNHEALTHY"
 
 # ---------------------------------------------------------
+# Collector (Tageswerte von hc_pico, hc_hwp1, hc_waga)
+# ---------------------------------------------------------
+collect: ## Gestrige Daten manuell holen
+	@echo "📡 Hole gestrige Daten..."
+	@curl -sf -X POST "http://localhost:5050/api/collector/run" | python3 -m json.tool
+
+collect-date: ## Daten für ein Datum holen (DATE=2026-06-15)
+	@echo "📡 Hole Daten für $(DATE)..."
+	@curl -sf -X POST "http://localhost:5050/api/collector/run?date=$(DATE)" | python3 -m json.tool
+
+backfill: ## Alle verfügbaren Daten nachholen (FROM=2024-01-01 TO=2026-06-30)
+	@echo "📡 Backfill: $(FROM) bis $(TO) ..."
+	@curl -sf -X POST "http://localhost:5050/api/collector/backfill?from=$(FROM)&to=$(TO)&close=true" | python3 -m json.tool
+
+backfill-all: ## Alle Zählerstände nachholen (ohne Monatsabschlüsse)
+	@echo "📡 Backfill Zählerstände seit 2021-01-01 (ohne close)..."
+	@curl -sf -X POST "http://localhost:5050/api/collector/backfill?from=2021-01-01&to=$$(date +%Y-%m-%d)&close=false" | python3 -m json.tool
+
+backfill-close: ## Backfill + Monatsabschlüsse ab einem Datum (FROM=2026-07-01)
+	@echo "📡 Backfill MIT Monatsabschlüssen ab $(FROM)..."
+	@curl -sf -X POST "http://localhost:5050/api/collector/backfill?from=$(FROM)&to=$$(date +%Y-%m-%d)&close=true" | python3 -m json.tool
+
+close-month: ## Monatsabschluss (YEAR=2026 MONTH=6)
+	@echo "📊 Monatsabschluss $(YEAR)-$(MONTH)..."
+	@curl -sf -X POST "http://localhost:5050/api/collector/close-month?year=$(YEAR)&month=$(MONTH)" | python3 -m json.tool
+
+# ---------------------------------------------------------
 # Development
 # ---------------------------------------------------------
 install: ## Install dependencies

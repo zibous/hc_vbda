@@ -5,6 +5,7 @@ import { state, fmt } from './state.js';
 import { chartColors } from './theme.js';
 import { makeChart, makeLineChart } from './charts.js';
 import { renderSummary } from './utils.js';
+import { fetchMonthlyReadings } from './api.js';
 
 export function renderYearView() {
   const data = state.dashboardData;
@@ -90,6 +91,107 @@ export function renderYearView() {
       .map(p => ({ label: p.label, data: costs[p.key], borderColor: p.color, backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, tension: 0.3, yAxisID: p.axis }));
     makeLineChart('chartPrices', pLabels, ds, { yTitle: '€/kWh · €/m³ (Gas)', y1Title: '€/m³ (Wasser)' });
   }
+
+  // ─── Zählerstand-Tabelle ──────────────────────────────
+  initReadingsTable(comparison);
+}
+
+// ─── Zählerstand-Tabelle (Year Readings) ────────────────
+
+function initReadingsTable(comparison) {
+  const select = document.getElementById('yearReadingsSelect');
+  const tableEl = document.getElementById('yearReadingsTable');
+  const csvLink = document.getElementById('csvDownloadLink');
+  if (!select || !tableEl) return;
+
+  // Jahre aus comparison füllen
+  const years = comparison.map(d => d.jahr).sort((a, b) => b - a);
+  const curYear = new Date().getFullYear();
+
+  select.innerHTML = years.map(y =>
+    `<option value="${y}" ${y === curYear ? 'selected' : ''}>${y}</option>`
+  ).join('');
+
+  const load = () => {
+    const yr = parseInt(select.value);
+    loadReadingsTable(yr, tableEl);
+    if (csvLink) csvLink.href = `api/collector/export.csv?year=${yr}`;
+  };
+  select.addEventListener('change', load);
+  load();
+}
+
+async function loadReadingsTable(year, tableEl) {
+  try {
+    const data = await fetchMonthlyReadings(year);
+    if (!data || !data.length) {
+      tableEl.innerHTML = '<p style="color:var(--text-muted);font-size:.85rem">Keine Tageswerte für dieses Jahr (Collector noch nicht aktiv?)</p>';
+      return;
+    }
+    renderReadingsTable(data, tableEl);
+  } catch (err) {
+    tableEl.innerHTML = `<p style="color:var(--text-muted);font-size:.85rem">Fehler: ${err.message}</p>`;
+  }
+}
+
+function renderReadingsTable(months, tableEl) {
+  const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+  let h = `<table class="data-table"><thead><tr>
+    <th>Monat</th><th class="num">Tage</th>
+    <th class="num">HT-Zähler</th><th class="num">Einsp-Zähler</th><th class="num">PV-Zähler</th>
+    <th class="num">Wasser</th><th class="num">Gas</th><th class="num">WW</th>
+    <th class="num" style="border-left:2px solid var(--border)">Bezug</th>
+    <th class="num">Einsp.</th><th class="num">PV</th>
+    <th class="num">Gas</th><th class="num">Wasser</th><th class="num">WW</th>
+  </tr>
+  <tr style="font-size:.65rem;color:var(--text-muted)">
+    <th></th><th></th>
+    <th>kWh</th><th>kWh</th><th>kWh</th><th>m³</th><th>m³</th><th>m³</th>
+    <th style="border-left:2px solid var(--border)">kWh</th><th>kWh</th><th>kWh</th><th>m³</th><th>m³</th><th>m³</th>
+  </tr></thead><tbody>`;
+
+  const sums = { Strombezug: 0, Einspeisung: 0, Photovoltaik: 0, Gas: 0, Wasser: 0, Warmwasser: 0 };
+
+  months.forEach(m => {
+    const monatIdx = parseInt(m.monat.slice(5, 7)) - 1;
+    const label = MONTHS_DE[monatIdx] || m.monat;
+    const v = (val, dec = 1) => val != null ? fmt(val, dec) : '–';
+    h += `<tr>
+      <td>${label}</td><td class="num">${m.tage}</td>
+      <td class="num" style="color:var(--text-muted)">${v(m.ht_stand)}</td>
+      <td class="num" style="color:var(--text-muted)">${v(m.einsp_stand)}</td>
+      <td class="num" style="color:var(--text-muted)">${v(m.pv_stand)}</td>
+      <td class="num" style="color:var(--text-muted)">${v(m.wasser_stand, 2)}</td>
+      <td class="num" style="color:var(--text-muted)">${v(m.gas_stand)}</td>
+      <td class="num" style="color:var(--text-muted)">${v(m.warmwasser_stand, 2)}</td>
+      <td class="num" style="border-left:2px solid var(--border);font-weight:600">${v(m.Strombezug)}</td>
+      <td class="num" style="font-weight:600">${v(m.Einspeisung)}</td>
+      <td class="num" style="font-weight:600">${v(m.Photovoltaik)}</td>
+      <td class="num" style="font-weight:600">${v(m.Gas, 2)}</td>
+      <td class="num" style="font-weight:600">${v(m.Wasser, 2)}</td>
+      <td class="num" style="font-weight:600">${v(m.Warmwasser, 2)}</td>
+    </tr>`;
+    sums.Strombezug += m.Strombezug || 0;
+    sums.Einspeisung += m.Einspeisung || 0;
+    sums.Photovoltaik += m.Photovoltaik || 0;
+    sums.Gas += m.Gas || 0;
+    sums.Wasser += m.Wasser || 0;
+    sums.Warmwasser += m.Warmwasser || 0;
+  });
+
+  h += `</tbody><tfoot><tr>
+    <td><b>Gesamt</b></td><td></td>
+    <td colspan="6"></td>
+    <td class="num" style="border-left:2px solid var(--border)"><b>${fmt(sums.Strombezug, 1)}</b></td>
+    <td class="num"><b>${fmt(sums.Einspeisung, 1)}</b></td>
+    <td class="num"><b>${fmt(sums.Photovoltaik, 1)}</b></td>
+    <td class="num"><b>${fmt(sums.Gas, 2)}</b></td>
+    <td class="num"><b>${fmt(sums.Wasser, 2)}</b></td>
+    <td class="num"><b>${fmt(sums.Warmwasser, 2)}</b></td>
+  </tr></tfoot></table>`;
+
+  tableEl.innerHTML = h;
 }
 
 // ─── Helpers ────────────────────────────────────────────

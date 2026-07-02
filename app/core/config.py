@@ -47,6 +47,17 @@ APPLICATION_ROOT = os.getenv("APPLICATION_ROOT", "/")
 DASHBOARD_CACHE_TTL_MINUTES = int(os.getenv("DASHBOARD_CACHE_TTL_MINUTES", "30"))
 DASHBOARD_CACHE_ENABLED = os.getenv("DASHBOARD_CACHE_ENABLED", "true").lower() == "true"
 
+# ----------- Daily Collector -----------
+COLLECTOR_ENABLED = os.getenv("COLLECTOR_ENABLED", "true").lower() == "true"
+COLLECTOR_TIME = os.getenv("COLLECTOR_TIME", "00:05")
+P1METERS_SENSOR_URL = os.getenv("P1METERS_SENSOR_URL", "http://10.1.1.48/api/v1/data")
+WATER_SENSOR_URL = os.getenv("WATER_SENSOR_URL", "http://10.1.1.68/sensor/wasseruhr_anzeige")
+GASMETER_SENSOR_URL = os.getenv("GASMETER_SENSOR_URL", "http://10.1.1.246/sensor/wug_gasz_hler_anzeige")
+WARMWASSER_SENSOR_URL = os.getenv("WARMWASSER_SENSOR_URL", "http://10.1.1.59/sensor/heizung_warmwasser_anzeige")
+COLLECTOR_DB_PICO = os.getenv("COLLECTOR_DB_PICO", str(PROJECT_ROOT.parent / "hc_pico" / "data" / "pv_data.db"))
+COLLECTOR_DB_HWP1 = os.getenv("COLLECTOR_DB_HWP1", str(PROJECT_ROOT.parent / "hc_hwp1" / "data" / "energy.db"))
+DISPLAYVALUES_CSV = os.getenv("DISPLAYVALUES_CSV", str(PROJECT_ROOT / "data" / "verbrauch_displayvalues.csv"))
+
 # ----------- MQTT -----------
 MQTT_BROKER = os.getenv("MQTT_BROKER", "10.1.1.119")
 MQTT_PORT = int(os.getenv("MQTT_PORT", 1883))

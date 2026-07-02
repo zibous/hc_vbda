@@ -16,12 +16,14 @@ from app.api.routes.appstatus import router as appstatus_router
 from app.api.routes.data import router as data_router
 from app.api.routes.health import router as health_router
 from app.api.routes.kpi import router as kpi_router
+from app.api.routes.collector import router as collector_router
 from app.core.config import APP_NAME, APP_VERSION, HOST, PATHS, PORT, HA_DISCOVERY_ON
 from app.core.logging import setup_logger
 from app.core.webhook import notify_ha
 from app.services.database import get_latest_month, import_csv
 from app.services.ha_publisher import publish_discovery, publish_latest
 from app.services.watcher import start_watcher
+from app.services.collector import start_collector
 
 log = setup_logger("main")
 
@@ -52,6 +54,9 @@ async def lifespan(app: FastAPI):
 
     # File Watcher starten
     start_watcher()
+
+    # Daily Collector starten (holt Tageswerte von hc_pico, hc_hwp1, hc_waga)
+    start_collector()
 
     # MQTT Discovery und aktuelle Werte publizieren
     try:
@@ -93,6 +98,7 @@ app.include_router(health_router, prefix="/api", tags=["health"])
 app.include_router(appstatus_router, prefix="/api", tags=["status"])
 app.include_router(data_router, prefix="/api", tags=["data"])
 app.include_router(kpi_router, prefix="/api", tags=["kpi"])
+app.include_router(collector_router, prefix="/api", tags=["collector"])
 
 # --------------------------------------------------------------
 # Middleware: iframe-freundliche Headers
