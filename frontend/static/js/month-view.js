@@ -65,29 +65,29 @@ function renderCharts(ctx) {
 
   // Strom
   const dsS = [
-    { label: 'Tagstrom', data: months.map(m => m.Tagstrom || 0), backgroundColor: '#e94560' },
-    { label: 'Nachtstrom', data: months.map(m => m.Nachtstrom || 0), backgroundColor: '#0f3460' },
+    { label: 'Tagstrom', data: months.map(m => m.Tagstrom || 0), backgroundColor: '#e94560', stack: 'cur' },
+    { label: 'Nachtstrom', data: months.map(m => m.Nachtstrom || 0), backgroundColor: '#0f3460', stack: 'cur' },
   ];
   if (hasPrev) {
-    dsS.push({ label: `Tagstrom ${prevLabel}`, data: prevM.map(m => m.Tagstrom || 0), backgroundColor: '#e9456055' });
-    dsS.push({ label: `Nachtstrom ${prevLabel}`, data: prevM.map(m => m.Nachtstrom || 0), backgroundColor: '#0f346055' });
+    dsS.push({ label: `Tagstrom ${prevLabel}`, data: prevM.map(m => m.Tagstrom || 0), backgroundColor: '#e9456055', stack: 'prev' });
+    dsS.push({ label: `Nachtstrom ${prevLabel}`, data: prevM.map(m => m.Nachtstrom || 0), backgroundColor: '#0f346055', stack: 'prev' });
   }
-  makeChart('chartStrom', labels, dsS);
+  makeChart('chartStrom', labels, dsS, { stacked: true });
   summaryCompare('sumStrom', (s.Tagstrom || 0) + (s.Nachtstrom || 0), hasPrev ? (ps.Tagstrom || 0) + (ps.Nachtstrom || 0) : 0,
     'kWh', 0, curLabel, prevLabel, hasPrev, n, pn,
     [[fmt(s.Tagstrom || 0), 'Tagstrom'], [fmt(s.Nachtstrom || 0), 'Nachtstrom']],
     hasPrev ? [[fmt(ps.Tagstrom || 0), 'Tagstrom'], [fmt(ps.Nachtstrom || 0), 'Nachtstrom']] : []);
 
-  // PV
+  // PV (stacked: Eigenverbrauch + Einspeisung = PV gesamt)
   const dsP = [
-    { label: 'PV', data: months.map(m => m.Photovoltaik || 0), backgroundColor: '#f4d03f' },
-    { label: 'Einspeisung', data: months.map(m => m.Einspeisung || 0), backgroundColor: '#2ecc71' },
+    { label: 'Eigenverbrauch', data: months.map(m => Math.max(0, (m.Photovoltaik || 0) - (m.Einspeisung || 0))), backgroundColor: '#f4d03f', stack: 'cur' },
+    { label: 'Einspeisung', data: months.map(m => m.Einspeisung || 0), backgroundColor: '#2ecc71', stack: 'cur' },
   ];
   if (hasPrev) {
-    dsP.push({ label: `PV ${prevLabel}`, data: prevM.map(m => m.Photovoltaik || 0), backgroundColor: '#f4d03f55' });
-    dsP.push({ label: `Einspeisung ${prevLabel}`, data: prevM.map(m => m.Einspeisung || 0), backgroundColor: '#2ecc7155' });
+    dsP.push({ label: `Eigenverbr. ${prevLabel}`, data: prevM.map(m => Math.max(0, (m.Photovoltaik || 0) - (m.Einspeisung || 0))), backgroundColor: '#f4d03f55', stack: 'prev' });
+    dsP.push({ label: `Einspeisung ${prevLabel}`, data: prevM.map(m => m.Einspeisung || 0), backgroundColor: '#2ecc7155', stack: 'prev' });
   }
-  makeChart('chartPV', labels, dsP);
+  makeChart('chartPV', labels, dsP, { stacked: true });
   const pvCurr = s.Photovoltaik || 0, pvPrev = ps.Photovoltaik || 0;
   summaryCompare('sumPV', pvCurr, hasPrev ? pvPrev : 0, 'kWh', 0, curLabel, prevLabel, hasPrev, n, pn,
     [[fmt(s.Einspeisung || 0), 'Einspeisung'], [fmt(pvCurr - (s.Einspeisung || 0)), 'Eigenverbr.']],

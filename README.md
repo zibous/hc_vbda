@@ -1,65 +1,148 @@
 # home-verbrauchsdaten (hc_vbda)
 
-Energie- und Verbrauchsdaten Dashboard. Erfasst Strom, Gas, Wasser aus CSV-Import,
-berechnet Kosten und Trends, publiziert via MQTT an Home Assistant.
+Energie- und Verbrauchsdaten Dashboard mit automatischem Zählerstand-Collector.
+Erfasst Strom, Gas, Wasser, PV – berechnet Kosten und Trends, publiziert via MQTT/Webhook an Home Assistant.
 
-## App Flow
+## Architektur
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                         app/main.py                             │
-│                     FastAPI + Lifespan                          │
-└────────────────────────────┬────────────────────────────────────┘
-                             │
-              ┌──────────────┼──────────────────┐
-              │              │                  │
-              ▼              ▼                  ▼
-     ┌────────────┐  ┌─────────────┐   ┌─────────────┐
-     │  Startup   │  │  API Routes │   │  Frontend   │
-     └─────┬──────┘  └───────┬─────┘   └─────────────┘
-           │                 │
-     ┌─────┴──────┐          │
-     │ import_csv  │         ├── /api/health
-     │ (Initial)   │         ├── /api/appstatus
-     ├─────────────┤         ├── /api/kpidata        ← KPI Dashboard
-     │ start_      │         ├── /api/dashboarddata  ← Cached Aggregation
-     │ watcher     │         ├── /api/year/{jahr}
-     │ (Polling)   │         ├── /api/range?from&to
-     ├─────────────┤         ├── /api/comparison
-     │ MQTT/HA     │         ├── /api/trend/{jahr}
-     │ Discovery   │         ├── /api/longterm
-     └─────────────┘         └── /api/costs
-                                      │
-                    ┌─────────────────────────────────┐
-                    │         Datenfluss              │
-                    └─────────────────┬───────────────┘
-                                      │
-  ┌───────────────────────────────────┼────────────────────────────┐
-  │                                   │                            │
-  ▼                                   ▼                            ▼
-┌──────────────┐            ┌──────────────────┐         ┌─────────────────┐
-│  CSV Import  │            │   SQLite DB      │         │  costs.yaml     │
-│  (Watcher)   │───────────▶│   verbrauch      │         │  (Preise/Jahr)  │
-│              │  upsert    │   [Monatswerte]  │         └────────┬────────┘
-└──────────────┘            └────────┬─────────┘                  │
-                                     │                            │
-                                     ▼                            ▼
-                            ┌──────────────────────────────────────┐
-                            │        Kostenberechnung              │
-                            │        (on-the-fly pro Request)      │
-                            │                                      │
-                            │  Verbrauch [DB] × Preis [YAML] = €   │
-                            └──────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                          app/main.py                                │
+│                      FastAPI + Lifespan                             │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               │
+        ┌──────────────────────┼──────────────────────┐
+        │                      │                      │
+        ▼                      ▼                      ▼
+┌──────────────┐      ┌──────────────┐       ┌──────────────┐
+│   Startup    │      │  API Routes  │       │   Frontend   │
+└──────┬───────┘      └──────┬───────┘       └──────────────┘
+       │                     │
+┌──────┴───────┐             ├── /api/health
+│ import_csv   │             ├── /api/dashboarddata
+│ (Initial)    │             ├── /api/range?from&to
+├──────────────┤             ├── /api/comparison
+│ start_       │             ├── /api/collector/monthly
+│ watcher      │             ├── /api/collector/run
+│ (CSV Polling)│             ├── /api/collector/backfill
+├──────────────┤             ├── /api/collector/export.csv
+│ start_       │             └── /api/kpidata
+│ collector    │
+│ (Scheduler)  │
+├──────────────┤
+│ MQTT/HA      │
+│ Discovery    │
+└──────────────┘
+
+                    ┌─────────── Datenfluss ───────────┐
+                    │                                  │
+    ┌───────────────┼───────────────┐                  │
+    │               │               │                  │
+    ▼               ▼               ▼                  ▼
+┌────────┐   ┌───────────┐   ┌───────────┐    ┌────────────┐
+│Sensoren│   │ hc_pico DB│   │ hc_hwp1 DB│    │ costs.yaml │
+│(direkt)│   │ (PV kWh)  │   │(Tagesverbr│    │(Preise/Jahr│
+└───┬────┘   └─────┬─────┘   └─────┬─────┘    └─────┬──────┘
+    │               │               │                 │
+    └───────────────┴───────┬───────┘                 │
+                            ▼                         │
+                ┌──────────────────────┐              │
+                │   SQLite DB          │              │
+                │   ├── verbrauch      │◀─── CSV      │
+                │   └── meter_readings │              │
+                └───────────┬──────────┘              │
+                            │                         │
+                            ▼                         ▼
+                ┌──────────────────────────────────────┐
+                │     Kostenberechnung (on-the-fly)    │
+                │   Verbrauch [DB] × Preis [YAML] = €  │
+                └──────────────────────────────────────┘
 ```
 
-## Datenquellen
+## Collector (Zählerstand-Sammler)
 
-Die App speichert **monatliche Verbrauchswerte** (Zählerstandsdifferenzen) in SQLite:
+Der Collector liest **täglich um 00:05** die echten Zähler-Displaywerte direkt von den Sensoren und speichert sie in `meter_readings`. Daraus wird der Monatsverbrauch als Differenz berechnet.
+
+### Datenquellen
+
+| Quelle | Gerät/URL | Wert |
+|--------|-----------|------|
+| Strom (Bezug) | P1 Meter `http://10.1.1.48/api/v1/data` | `total_power_import_kwh` |
+| Strom (Einsp.) | P1 Meter `http://10.1.1.48/api/v1/data` | `total_power_export_kwh` |
+| PV | hc_pico DB (read-only) | `pv_readings.total_energy` |
+| Gas | ESPHome `http://10.1.1.246/sensor/wug_gasz_hler_anzeige` | `value` |
+| Wasser | ESPHome `http://10.1.1.68/sensor/wasseruhr_anzeige` | `value` |
+| Warmwasser | ESPHome `http://10.1.1.59/sensor/heizung_warmwasser_anzeige` | `value` |
+
+### Ablauf
+
+```
+Täglich 00:05:
+  1. Sensor-Zählerstände abfragen (echte Displaywerte)
+  2. Tagesverbrauch aus hc_hwp1 daily_summary lesen
+  3. Speichern in meter_readings (unter gestrigem Datum)
+  4. Vorläufiger Monatsabschluss → verbrauch-Tabelle aktualisieren
+  5. Webhook an Home Assistant senden
+```
+
+### Monatsabschluss-Logik
+
+```
+Verbrauch = Letzter Zählerstand IM Monat − Letzter Zählerstand VOR dem Monat
+```
+
+Beispiel Juli 2026:
+- **End:** Letzter Eintrag in `meter_readings` zwischen 01.07. und 31.07. (= heutiger Sensor-Wert)
+- **Start:** Letzter Eintrag in `meter_readings` mit Datum ≤ 30.06. (= Sensor-Wert vom 30.6.)
+- **Verbrauch:** End − Start
+
+Der vorläufige Abschluss wird **jede Nacht** aktualisiert – der Wert wächst mit bis Monatsende.
+
+### Ausfallsicherheit
+
+Wenn ein Sensor um 00:05 nicht erreichbar ist:
+
+1. **Sensor liefert NULL** → wird als `None` in `meter_readings` gespeichert
+2. **Monatsabschluss:** `safe_diff(end, start)` prüft ob End- ODER Start-Wert NULL ist
+   - Wenn NULL → gibt 0 zurück
+   - 0 triggert den SQL-Schutz: `CASE WHEN excluded > 0 THEN excluded ELSE verbrauch.Feld END`
+   - **Bestehender Wert in `verbrauch` bleibt unverändert**
+3. **Nächste Nacht:** Sensor ist wieder da → neuer Wert wird geschrieben → Monatsabschluss rechnet korrekt
+
+Worst Case: Sensor ist den ganzen Monat offline → Feld bleibt auf dem Vormonatswert (oder 0 bei Neuanlage). Sobald der Sensor wieder kommt, wird am nächsten Tag nachgerechnet.
+
+| Situation | Verhalten |
+|-----------|-----------|
+| Sensor 1 Nacht offline | Nächste Nacht holt nach, kein Datenverlust |
+| Sensor mehrere Tage offline | Monatsabschluss nutzt letzten bekannten Stand |
+| Zählerwechsel (neg. Differenz > 10) | Neuer Stand = Verbrauch seit Einbau |
+| Rundungsfehler (neg. Differenz < 10) | Wird ignoriert (= 0) |
+| Bestehende CSV-Daten | Werden nie mit 0 überschrieben |
+
+### Historie
+
+- **Bis Mai 2026:** Monatswerte aus `verbrauchsdaten.csv` (manuell gepflegt)
+- **Monats-Zählerstände:** Einmaliger Import aus `data/verbrauch_displayvalues.csv`
+- **Ab Juni 2026:** Automatisch via Collector (Sensoren direkt)
+
+### Makefile-Befehle
+
+```bash
+make collect          # Sensoren jetzt abfragen + vorläufiger Monatsabschluss
+make collect-date DATE=2026-07-01  # Backfill für ein Datum
+make backfill-all     # Tagesverbräuche seit 2021 nachholen
+make backfill FROM=2026-01-01 TO=2026-06-30  # Bestimmter Zeitraum
+make close-month YEAR=2026 MONTH=7  # Monatsabschluss manuell
+```
+
+## Datenbank-Schema
+
+### Tabelle `verbrauch` (Monatswerte)
 
 | Spalte | Bedeutung | Einheit |
 |--------|-----------|---------|
-| Tagstrom | Strombezug HT (Hochtarif) | kWh |
-| Nachtstrom | Strombezug NT (Niedertarif) | kWh |
+| Tagstrom | Strombezug (= Bezug gesamt seit neuem Zähler) | kWh |
+| Nachtstrom | NT-Tarif (seit 06/2026 = 0, neuer Zähler) | kWh |
 | Photovoltaik | PV-Erzeugung | kWh |
 | Strombezug | Gesamtbezug (HT + NT) | kWh |
 | Einspeisung | Netzeinspeisung | kWh |
@@ -67,98 +150,68 @@ Die App speichert **monatliche Verbrauchswerte** (Zählerstandsdifferenzen) in S
 | Wasser | Wasserverbrauch | m³ |
 | Warmwasser | Warmwasserverbrauch | m³ |
 
-Import: Tab-separierte CSV → File-Watcher erkennt neue Dateien in `data/import/`,
-importiert sie (Upsert auf `jahr + monat`) und verschiebt sie nach `data/import/done/`.
+### Tabelle `meter_readings` (Tages-Zählerstände)
+
+| Spalte | Bedeutung |
+|--------|-----------|
+| date | Datum (YYYY-MM-DD) |
+| ht_total | Strom-Bezug Zählerstand (kWh) |
+| nt_total | NT-Zählerstand (kWh) |
+| einsp_total | Einspeisung-Zählerstand (kWh) |
+| pv_total | PV-Gesamtertrag Zählerstand (kWh) |
+| bezug_day | Tagesverbrauch Bezug (kWh) |
+| einsp_day | Tagesverbrauch Einspeisung (kWh) |
+| gas_total | Gas-Zählerstand (m³) |
+| wasser_total | Wasser-Zählerstand (m³) |
+| warmwasser_total | Warmwasser-Zählerstand (m³) |
+| source | Herkunft: sensor / csv / backfill / pv_calc |
 
 ## Kostenberechnung
 
-Kosten werden **nicht in der DB gespeichert**, sondern bei jedem API-Request
-on-the-fly aus `config/costs.yaml` berechnet. Vorteil: Preisänderung → sofortige
-Neuberechnung ohne Reimport.
-
-### Formeln (`app/services/costs.py → calc_month_costs()`)
+Kosten werden **on-the-fly** aus `config/costs.yaml` berechnet:
 
 ```
-Strom-Kosten        = (Tagstrom + Nachtstrom) × SE      [€/kWh]
-Einspeisung-Erlös   = Einspeisung × EP                  [€/kWh]
-Netto-Strom         = Strom-Kosten − Einspeisung-Erlös
-Gas-Kosten          = Gas [m³] × GAS                    [€/m³]
-Wasser-Kosten       = Wasser [m³] × WASSER              [€/m³]
-────────────────────────────────────────────────────────────────
-Gesamt              = Netto-Strom + Gas-Kosten + Wasser-Kosten
+Strom-Kosten    = Bezug × SE [€/kWh]
+Einspeisung     = Einspeisung × EP [€/kWh]
+Gas-Kosten      = Gas × GAS [€/m³]
+Wasser-Kosten   = Wasser × WASSER [€/m³]
+Netto           = Strom − Einspeisung + Gas + Wasser
 ```
 
-### Gas-Periodenlogik
+Gas-Periodenlogik: Abrechnungsperiode 01.09.–31.08. des Folgejahres.
 
-Gas wird nicht pro Kalenderjahr abgerechnet, sondern per **Abrechnungsperiode
-01.09. – 31.08.** des Folgejahres:
+## Webhook-Events
 
-```python
-gas_preis = costs[jahr] if monat >= 9 else costs[jahr - 1]
-```
+Der Collector einen Events an Home Assistant:
 
-### Preiskonfiguration (`config/costs.yaml`)
-
-```yaml
-2025:
-  se: 0.23        # Strombezug €/kWh (Kalenderjahr)
-  ep: 0.09        # Einspeisung €/kWh (Kalenderjahr)
-  gas: 1.26       # Gas €/m³ (Sep 2025 – Aug 2026)
-  wasser: 6.97    # Wasser €/m³ (Kalenderjahr)
-```
-
-> Bei einem Brennwert von ca. 10,19 kWh/m³ - 1.26 €/m³ ÷ 10.19 kWh/m³ ≈ 0.124 €/kWh
-
-
-## Vergleich Warmwasser Gas vs. Strom
-
-Ein elektrischer Durchlauferhitzer hat ~95% Wirkungsgrad, deine Gasheizung mit 
-Speicher (Buderus + Geminox BS 150) liegt bei ca. 85–92% — inkl. Speicherverluste. 
-Selbst mit dem schlechteren Wirkungsgrad bleibt Gas klar günstiger:
-
-Gas effektiv:   0.124 / 0.90 ≈ 0.138 €/kWh (nutzbar)
-Strom effektiv: 0.23  / 0.95 ≈ 0.242 €/kWh (nutzbar)
-
-Gas-Warmwasser kostet dich also ca. 57% weniger als elektrisch. 
-Solange die Gasheizung sowieso läuft (Standby-Verluste fallen eh an), 
-ist Warmwasser über Gas die klare Wahl.
-
-Anders wäre es nur mit einer Wärmepumpe (COP ~3): 0.23 / 3 ≈ 0.077 €/kWh,
-das wäre nochmal günstiger als Gas.
- 
-## KPI-Endpoint
-
-`GET /api/kpidata` liefert Daten für das zentrale Übersichts-Dashboard:
-
+### `collector_daily` (jede Nacht)
 ```json
 {
-  "app_id": "hc_vbda",
-  "app_name": "Verbrauchsdaten",
-  "icon": "bolt",
-  "url": "http://nuc:5055",
-  "status": "ok",
-  "ts": "2026-06-05T14:00:00",
-  "hero": {
-    "value": 185,
-    "unit": "€",
-    "label": "Strom 1420 kWh · Gas 580 kWh · PV 2100 kWh"
+  "event": "collector_data",
+  "date": "2026-07-02",
+  "year": 2026,
+  "month": 7,
+  "is_eom": true,
+  "meter_readings": {
+    "bezug_kwh": 257.3,
+    "einspeisung_kwh": 296.7,
+    "pv_kwh": 51651.0,
+    "gas_m3": 32427.1,
+    "wasser_m3": 175.98,
+    "warmwasser_m3": 129.31
   },
-  "detail": "Letzter Monat: Mai 2026",
-  "indicator": {
-    "type": "sparkline",
-    "values": [210, 195, 180, 165, 145, 185],
-    "trend_pct": -8.5
+  "consumption": {
+    "bezug_kwh": 5.6,
+    "einspeisung_kwh": 0.2,
+    "pv_kwh": 0,
+    "gas_m3": 0,
+    "wasser_m3": 0,
+    "warmwasser_m3": 0
   }
 }
 ```
 
-| Feld | Inhalt |
-|------|--------|
-| hero.value | Gesamtkosten letzter Monat (€) |
-| hero.label | Jahressummen Strom/Gas/PV (kWh) |
-| detail | Name des letzten erfassten Monats |
-| indicator | Sparkline: monatliche Gesamtkosten laufendes Jahr |
-| trend_pct | Veränderung vs. gleicher Monat Vorjahr (%) |
+HA-Integration: siehe `docs/ha_automation_collector.yaml`
 
 ## API Endpoints
 
@@ -177,61 +230,82 @@ das wäre nochmal günstiger als Gas.
 | `GET /api/latest` | Letzter Monat |
 | `GET /api/trend/{jahr}` | Trendlinien + Prognose |
 | `GET /api/longterm` | Langzeittrend |
-| `GET /api/costs` | Preisentwicklung aus costs.yaml |
+| `GET /api/costs` | Preisentwicklung |
+| `GET /api/collector/readings` | Tages-Zählerstände |
+| `GET /api/collector/monthly?year=` | Monats-Zählerstände + Verbrauch |
+| `GET /api/collector/export.csv?year=` | CSV-Download Zählerstände |
+| `POST /api/collector/run` | Sensoren jetzt abfragen |
+| `POST /api/collector/backfill?from=&to=` | Zeitraum nachholen |
+| `POST /api/collector/close-month?year=&month=` | Monatsabschluss manuell |
+| `POST /api/collector/import-csv` | Displayvalues CSV importieren |
 
 ## Projektstruktur
 
 ```
 hc_vbda/
 ├── app/
-│   ├── main.py                 # FastAPI Entry Point + Lifespan
+│   ├── main.py                     # FastAPI Entry Point + Lifespan
 │   ├── core/
-│   │   ├── config.py           # Konfiguration (.env)
-│   │   ├── cache_registry.py   # Dashboard Cache
-│   │   ├── logging.py          # Logger
-│   │   ├── mqtt.py             # MQTT Client
-│   │   └── webhook.py          # HA Webhook
+│   │   ├── config.py               # Konfiguration (.env)
+│   │   ├── cache_registry.py       # Dashboard Cache
+│   │   ├── logging.py              # Logger
+│   │   ├── mqtt.py                 # MQTT Client
+│   │   └── webhook.py              # HA Webhook
 │   ├── api/routes/
-│   │   ├── health.py           # /api/health
-│   │   ├── appstatus.py        # /api/appstatus
-│   │   ├── kpi.py              # /api/kpidata
-│   │   └── data.py             # Alle Daten-Endpoints
+│   │   ├── health.py               # /api/health
+│   │   ├── appstatus.py            # /api/appstatus
+│   │   ├── kpi.py                  # /api/kpidata
+│   │   ├── data.py                 # Alle Daten-Endpoints
+│   │   └── collector.py            # Collector API-Endpoints
 │   ├── schemas/
-│   │   └── kpi.py              # KPI Pydantic Models
+│   │   └── kpi.py                  # KPI Pydantic Models
 │   └── services/
-│       ├── database.py         # SQLite (Import + Queries)
-│       ├── costs.py            # Kostenberechnung on-the-fly
-│       ├── dashboard.py        # Dashboard Aggregation + Cache
-│       ├── kpi_service.py      # KPI-Daten Aggregation
-│       ├── ha_publisher.py     # MQTT HA Discovery + Publish
-│       ├── trend.py            # Trendanalyse + Prognose
-│       └── watcher.py          # CSV Import File Watcher
+│       ├── database.py             # SQLite (Import + Queries)
+│       ├── costs.py                # Kostenberechnung
+│       ├── dashboard.py            # Dashboard Aggregation + Cache
+│       ├── kpi_service.py          # KPI-Daten Aggregation
+│       ├── ha_publisher.py         # MQTT HA Discovery + Publish
+│       ├── trend.py                # Trendanalyse + Prognose
+│       ├── watcher.py              # CSV Import File Watcher
+│       └── collector/              # Zählerstand-Collector
+│           ├── __init__.py         # Public API
+│           ├── config.py           # Sensor-URLs, DB-Pfade
+│           ├── db.py               # DB-Schema meter_readings
+│           ├── sensors.py          # Sensor-Abfragen (P1, ESPHome, DBs)
+│           ├── csv_import.py       # Import verbrauch_displayvalues.csv
+│           ├── month_closing.py    # Monatsabschluss-Berechnung
+│           ├── core.py             # collect_today(), backfill_range()
+│           └── scheduler.py        # start_collector(), Timer-Loop
 ├── config/
-│   ├── costs.yaml              # Energiepreise pro Jahr
-│   └── sensors.yaml            # MQTT Sensor-Definitionen
+│   ├── costs.yaml                  # Energiepreise pro Jahr
+│   └── sensors.yaml                # MQTT Sensor-Definitionen
 ├── data/
-│   ├── database.db             # SQLite DB
-│   ├── verbrauchsdaten.csv     # Hauptdaten (Tab-separiert)
-│   └── import/                 # Watcher-Verzeichnis
-│       └── done/               # Verarbeitete Dateien
+│   ├── database.db                 # SQLite DB (verbrauch + meter_readings)
+│   ├── verbrauchsdaten.csv         # Hauptdaten (Tab-separiert)
+│   ├── verbrauch_displayvalues.csv # Historische Zählerstände (einmaliger Import)
+│   └── import/                     # Watcher-Verzeichnis
+│       └── done/                   # Verarbeitete Dateien
 ├── frontend/
-│   ├── index.html              # Dashboard Template
-│   └── static/                 # JS, CSS, Assets
-├── .env                        # Konfiguration
+│   ├── index.html                  # Dashboard Template (Jinja2)
+│   └── static/js/                  # ES Modules (main, month-view, year-view, api, ...)
+├── scripts/
+│   ├── setup_collector.sh          # Einmaliges Setup-Script
+│   └── import_pv_stands.py         # PV-Zählerstand-Historie berechnen
+├── docs/
+│   └── ha_automation_collector.yaml # HA Webhook-Sensors + Automation
+├── .env
 ├── Dockerfile
 ├── docker-compose.yml
 ├── Makefile
-├── requirements.txt
-└── check.sh
+└── requirements.txt
 ```
 
 ## Konfiguration (.env)
 
 ```env
 APP_NAME=home-verbrauchsdaten
-APP_VERSION=2.1.0
+APP_VERSION=2.2.0
 PORT=5055
-HOST=0.0.0.0
 
 # Daten
 DB_PATH=data/database.db
@@ -240,21 +314,32 @@ COSTS_YAML=config/costs.yaml
 IMPORT_DIR=data/import
 IMPORT_POLL_SEC=10
 
+# Collector (Zählerstand-Sensor-Abfrage)
+COLLECTOR_ENABLED=true
+COLLECTOR_TIME=00:05
+P1METERS_SENSOR_URL=http://10.1.1.48/api/v1/data
+WATER_SENSOR_URL=http://10.1.1.68/sensor/wasseruhr_anzeige
+GASMETER_SENSOR_URL=http://10.1.1.246/sensor/wug_gasz_hler_anzeige
+WARMWASSER_SENSOR_URL=http://10.1.1.59/sensor/heizung_warmwasser_anzeige
+COLLECTOR_DB_PICO=/app_data/hc_pico/data/pv_data.db
+COLLECTOR_DB_HWP1=/app_data/hc_hwp1/data/energy.db
+DISPLAYVALUES_CSV=data/verbrauch_displayvalues.csv
+
 # MQTT
 MQTT_BROKER=10.1.1.119
 MQTT_PORT=1883
 HA_BASETOPIC=verbrauchsdaten
 HA_DISCOVERY=homeassistant
 
+# Webhook
+HA_WEBHOOK_URL=http://10.1.1.217:8123
+HA_WEBHOOK_ID=verbrauchsdaten
+
 # KPI
 KPI_APP_ID=hc_vbda
 KPI_APP_NAME=Verbrauchsdaten
 KPI_ICON=bolt
 KPI_URL=http://nuc:5055
-
-# Logging
-LOG_LEVEL=INFO
-LOG_MODE=console
 ```
 
 ## Docker
@@ -265,17 +350,37 @@ docker compose up -d          # Detached
 docker compose logs -f        # Logs
 ```
 
-Port: **5055** (intern + extern)
+Port: **5050** (extern) → **5055** (intern)
+
+Volumes (read-only für Collector):
+- `../hc_pico/data:/app_data/hc_pico/data:ro`
+- `../hc_hwp1/data:/app_data/hc_hwp1/data:ro`
 
 ## Makefile
 
 ```bash
-make dev        # Lokal mit auto-reload
-make run        # Lokal ohne reload
-make build      # Docker Image bauen
-make up         # Docker starten
-make down       # Docker stoppen
-make health     # Health Check
-make check      # Container-Diff prüfen
-make clean      # Cache aufräumen
+make dev            # Lokal mit auto-reload
+make run            # Lokal ohne reload
+make build          # Docker Image bauen
+make rebuild        # Rebuild + Restart (no-cache)
+make up / down      # Docker starten/stoppen
+make health         # Health Check
+make collect        # Sensoren jetzt abfragen
+make collect-date DATE=2026-07-01
+make backfill-all   # Alle Tagesverbräuche nachholen
+make close-month YEAR=2026 MONTH=7
+make jsbuild        # Frontend JS/CSS bundlen
+make clean          # Cache aufräumen
 ```
+
+## Ersteinrichtung
+
+```bash
+bash scripts/setup_collector.sh
+```
+
+Oder manuell:
+1. `make rebuild`
+2. CSV re-import: `cp data/import/done/verbrauchsdaten.csv data/import/`
+3. PV-Historie: `python3 scripts/import_pv_stands.py`
+4. Test: `make collect`

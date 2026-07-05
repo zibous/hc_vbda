@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 from app.core.config import DB_PATH
 from app.core.logging import setup_logger
 from app.core.cache_registry import dashboard_cache
+from app.core.webhook import notify_ha
 
 log = setup_logger("collector.closing")
 
@@ -107,6 +108,31 @@ def run_month_closing(jahr: int, monat: int):
         f"Monatsabschluss {jahr}-{monat:02d}: "
         f"Bezug={bezug:.1f} Einsp={einsp:.1f} PV={pv:.1f} "
         f"Gas={gas:.2f} Wasser={wasser:.3f} WW={warmwasser:.3f}"
+    )
+
+    # Webhook: Monatsabschluss melden
+    notify_ha(
+        "collector_data",
+        date=last_day,
+        year=jahr,
+        month=monat,
+        is_eom=True,
+        meter_readings={
+            "bezug_kwh": round(end["ht_total"] or 0, 2),
+            "einspeisung_kwh": round(end["einsp_total"] or 0, 2),
+            "pv_kwh": round(end["pv_total"] or 0, 1),
+            "gas_m3": round(end["gas_total"] or 0, 2),
+            "wasser_m3": round(end["wasser_total"] or 0, 3),
+            "warmwasser_m3": round(end["warmwasser_total"] or 0, 3),
+        },
+        consumption={
+            "bezug_kwh": round(bezug, 2),
+            "einspeisung_kwh": round(einsp, 2),
+            "pv_kwh": round(pv, 2),
+            "gas_m3": round(gas, 2),
+            "wasser_m3": round(wasser, 3),
+            "warmwasser_m3": round(warmwasser, 3),
+        },
     )
 
 

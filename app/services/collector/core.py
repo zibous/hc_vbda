@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, date
 
 from app.core.config import DB_PATH
 from app.core.logging import setup_logger
+from app.core.webhook import notify_ha
 from app.services.collector.sensors import (
     read_all_sensors, read_pico, read_hwp1_daily,
 )
@@ -137,3 +138,34 @@ def _save_reading(target_date: str, sensors: dict, pv: float | None, hwp1: dict)
     conn.commit()
     conn.close()
     log.info(f"Gespeichert: {target_date}")
+
+    # Webhook: Tageswerte melden
+    _notify_daily(target_date, sensors, pv, hwp1)
+
+
+def _notify_daily(target_date: str, sensors: dict, pv: float | None, hwp1: dict):
+    """Webhook: Tägliche Zählerstand-Meldung."""
+    dt = datetime.strptime(target_date, "%Y-%m-%d")
+    notify_ha(
+        "collector_data",
+        date=target_date,
+        year=dt.year,
+        month=dt.month,
+        is_eom=False,
+        meter_readings={
+            "bezug_kwh": sensors.get("ht_total"),
+            "einspeisung_kwh": sensors.get("einsp_total"),
+            "pv_kwh": pv,
+            "gas_m3": sensors.get("gas_total"),
+            "wasser_m3": sensors.get("wasser_total"),
+            "warmwasser_m3": sensors.get("warmwasser_total"),
+        },
+        consumption={
+            "bezug_kwh": hwp1.get("bezug_day", 0),
+            "einspeisung_kwh": hwp1.get("einsp_day", 0),
+            "pv_kwh": 0,
+            "gas_m3": 0,
+            "wasser_m3": 0,
+            "warmwasser_m3": 0,
+        },
+    )
