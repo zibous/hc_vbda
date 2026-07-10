@@ -3,6 +3,8 @@
 Energie- und Verbrauchsdaten Dashboard mit automatischem Zählerstand-Collector.
 Erfasst Strom, Gas, Wasser, PV – berechnet Kosten und Trends, publiziert via MQTT/Webhook an Home Assistant.
 
+![Screenshot der Anwendung](./docs/vbda.png)
+
 ## Architektur
 
 ```
