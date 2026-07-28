@@ -1,12 +1,12 @@
 // main.js – App Entry Point (ESM)
 // ==================================
 
-import { state, MONTHS } from './state.js';
-import { initTheme, toggleTheme } from './theme.js';
 import { fetchDashboardData, fetchRange } from './api.js';
-import { renderMonthView } from './month-view.js';
-import { renderYearView } from './year-view.js';
 import { drillDown } from './drill-view.js';
+import { renderMonthView } from './month-view.js';
+import { MONTHS, state } from './state.js';
+import { initTheme } from './theme.js';
+import { renderYearView } from './year-view.js';
 
 // ─── Init ───────────────────────────────────────────────
 
@@ -196,6 +196,7 @@ async function loadRange() {
     state.rangeCache = data;
     state.prevRangeCache = prevData;
     renderMonthView(data, prevData);
+    updateHeaderTimestamp();
   } catch (err) {
     console.error('Range load failed:', err);
   }
@@ -218,6 +219,17 @@ async function fetchPrevRange(from, to) {
   const fy = parseInt(from.slice(0, 4)) - 1;
   const ty = parseInt(to.slice(0, 4)) - 1;
   return fetchRange(`${fy}${from.slice(4)}`, `${ty}${to.slice(4)}`);
+}
+
+// ─── Header Timestamp ───────────────────────────────────
+
+function updateHeaderTimestamp() {
+  const el = document.getElementById('header-update');
+  if (!el) return;
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('sv-SE');
+  const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  el.textContent = `${dateStr} um ${timeStr} Uhr`;
 }
 
 // ─── App Info ───────────────────────────────────────────

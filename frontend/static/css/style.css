@@ -29,7 +29,13 @@ body.light {
 }
 
 /* --- Reset --- */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
 body {
   font-family: -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
@@ -40,44 +46,90 @@ body {
 }
 
 /* --- Typography --- */
-h1.test { color: var(--accent); margin-bottom: 16px; font-size: 1.4rem; }
+h1.test {
+  color: var(--accent);
+  margin-bottom: 16px;
+  font-size: 1.4rem;
+}
 
 
 .header {
-    position: sticky;
-    top: -16px;
-    padding: 0 24px;
-    height: 120px;
-    width: calc(100% + 32px);
-    margin-left: -16px;
-    margin-right: -16px;
-    z-index: 1000;
-    background: var(--card-bg);
-    box-sizing: border-box;
-    margin-bottom: 3rem;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between
+  position: sticky;
+  top: -16px;
+  padding: 0 24px;
+  height: 120px;
+  width: calc(100% + 32px);
+  margin-left: -16px;
+  margin-right: -16px;
+  z-index: 1000;
+  background: var(--card-bg);
+  box-sizing: border-box;
+  margin-bottom: 3rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between
 }
 
 .header .title-info {
-    padding-bottom: 1.5rem
+  padding-bottom: 1.5rem
 }
 
 .header-right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding-bottom: 1.5rem
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 0.6rem
+}
+
+/* Update-Timestamp Badge im Header */
+.header-update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  background: rgba(128, 128, 128, 0.08);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted, var(--text2));
+  letter-spacing: 0.2px;
+}
+
+.header-update-pill:not(:empty)::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+  animation: pill-pulse 2s infinite;
+  flex-shrink: 0;
+}
+
+@keyframes pill-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+  }
+
+  70% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
 }
 
 .header #title {
-    color: var(--accent);
-    font-size: 2.5rem
+  color: var(--accent);
+  font-size: 2.5rem
 }
 
 .header .subtitle {
-    font-size: .9rem
+  font-size: .9rem
 }
 
 
@@ -97,7 +149,9 @@ h1.test { color: var(--accent); margin-bottom: 16px; font-size: 1.4rem; }
   flex-wrap: nowrap;
 }
 
-select, button, input[type=month] {
+select,
+button,
+input[type=month] {
   padding: 8px 14px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -108,7 +162,8 @@ select, button, input[type=month] {
   transition: all .15s;
 }
 
-button:hover, .tab-btn.active {
+button:hover,
+.tab-btn.active {
   background: var(--accent);
   color: #fff;
   border-color: var(--accent);
@@ -132,9 +187,13 @@ button:hover, .tab-btn.active {
   line-height: 1;
 }
 
-.icon-btn:hover { opacity: .7; }
+.icon-btn:hover {
+  opacity: .7;
+}
 
-#bgPicker { display: none; }
+#bgPicker {
+  display: none;
+}
 
 #bgReset {
   font-size: 16px;
@@ -145,7 +204,9 @@ button:hover, .tab-btn.active {
   cursor: pointer;
 }
 
-#bgReset:hover { color: var(--accent); }
+#bgReset:hover {
+  color: var(--accent);
+}
 
 /* --- Grid Layout --- */
 .grid {
@@ -155,9 +216,17 @@ button:hover, .tab-btn.active {
 }
 
 @media (max-width: 600px) {
-  .grid { grid-template-columns: 1fr; }
-  .stats { grid-template-columns: repeat(2, 1fr) !important; }
-  #rangeControls { flex-wrap: wrap; }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  #rangeControls {
+    flex-wrap: wrap;
+  }
 }
 
 /* --- Cards --- */
@@ -213,9 +282,18 @@ button:hover, .tab-btn.active {
   margin-top: 4px;
 }
 
-.stat .diff { font-size: .75rem; margin-top: 4px; }
-.up { color: #e74c3c; }
-.down { color: #2ecc71; }
+.stat .diff {
+  font-size: .75rem;
+  margin-top: 4px;
+}
+
+.up {
+  color: #e74c3c;
+}
+
+.down {
+  color: #2ecc71;
+}
 
 /* --- Chart Container --- */
 .chart-wrap {
@@ -223,7 +301,10 @@ button:hover, .tab-btn.active {
   height: 320px;
 }
 
-canvas { width: 100% !important; height: 100% !important; }
+canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
 
 /* --- Refresh Info --- */
 .refresh-info {
@@ -241,7 +322,10 @@ canvas { width: 100% !important; height: 100% !important; }
   margin-bottom: 16px;
 }
 
-.drill-header h2 { font-size: 1.1rem; color: var(--heading); }
+.drill-header h2 {
+  font-size: 1.1rem;
+  color: var(--heading);
+}
 
 .back-btn {
   background: var(--bg3);
@@ -253,7 +337,10 @@ canvas { width: 100% !important; height: 100% !important; }
   font-size: .85rem;
 }
 
-.back-btn:hover { border-color: var(--accent); color: var(--accent); }
+.back-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
 /* --- Data Table --- */
 .table-wrap {
@@ -264,7 +351,11 @@ canvas { width: 100% !important; height: 100% !important; }
   margin-top: 16px;
 }
 
-.data-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .82rem;
+}
 
 .data-table th {
   position: sticky;
@@ -282,9 +373,19 @@ canvas { width: 100% !important; height: 100% !important; }
   white-space: nowrap;
 }
 
-.data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.data-table tr:hover td { background: rgba(233, 69, 96, .06); }
-.data-table tfoot td { font-weight: 700; border-top: 2px solid var(--border); }
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table tr:hover td {
+  background: rgba(233, 69, 96, .06);
+}
+
+.data-table tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--border);
+}
 
 /* --- Card Summary --- */
 .card-summary {
@@ -304,8 +405,16 @@ canvas { width: 100% !important; height: 100% !important; }
   min-width: 70px;
 }
 
-.cs-val { font-size: .9rem; font-weight: 700; color: var(--accent); }
-.cs-lbl { font-size: .65rem; color: var(--text2); }
+.cs-val {
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.cs-lbl {
+  font-size: .65rem;
+  color: var(--text2);
+}
 
 .cs-heading {
   width: 100%;
@@ -361,9 +470,19 @@ canvas { width: 100% !important; height: 100% !important; }
   flex-shrink: 0;
 }
 
-.ef-node.home-node { border-color: #2ecc71; }
-.ef-node .ef-icon { font-size: 1.5rem; }
-.ef-node .ef-val { font-size: .72rem; font-weight: 700; color: var(--text); }
+.ef-node.home-node {
+  border-color: #2ecc71;
+}
+
+.ef-node .ef-icon {
+  font-size: 1.5rem;
+}
+
+.ef-node .ef-val {
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--text);
+}
 
 .ef-mid {
   flex: 1;
@@ -405,9 +524,23 @@ canvas { width: 100% !important; height: 100% !important; }
   justify-content: center;
 }
 
-.gauge-svg { width: 220px; height: 120px; }
-.gauge-val { font-size: 1.8rem; font-weight: 800; color: var(--text); margin-top: -4px; }
-.gauge-lbl { font-size: .85rem; color: var(--text2); margin-top: 8px; }
+.gauge-svg {
+  width: 220px;
+  height: 120px;
+}
+
+.gauge-val {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-top: -4px;
+}
+
+.gauge-lbl {
+  font-size: .85rem;
+  color: var(--text2);
+  margin-top: 8px;
+}
 
 /* --- Netzbilanz (HA-Style) --- */
 .bilanz-wrap {
@@ -497,13 +630,13 @@ canvas { width: 100% !important; height: 100% !important; }
 
 
 .ds-custom input[type="date"]::-webkit-calendar-picker-indicator {
-    filter: invert(var(--is-dark, 1));
-    cursor: pointer;
+  filter: invert(var(--is-dark, 1));
+  cursor: pointer;
 }
 
-[data-theme="dark"]  .ds-custom input[type="date"]::-webkit-calendar-picker-indicator {
-    filter: invert(1);
-    cursor: pointer;
+[data-theme="dark"] .ds-custom input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
 }
 
 
@@ -511,51 +644,75 @@ canvas { width: 100% !important; height: 100% !important; }
    UNIVERSAL MOBILE RESPONSIVE (Smartphone)
    ========================================== */
 @media (max-width: 680px) {
-    /* 1. Header-Block flexibel machen und Starrheit aufheben */
-    .header, .app-header, header {
-        height: auto !important;         /* Hebt feste 120px/130px Beschränkungen auf */
-        min-height: 80px !important;     /* Garantiert eine schöne Mindesthöhe */
-        padding: 12px 16px !important;   /* Kompakterer Seitenabstand auf Handys */
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: center !important;
-        align-items: flex-start !important;
-        gap: 6px !important;
-    }
 
-    /* 2. Alle inneren Container untereinanderstapeln */
-    .header-layout-wrap, .header-inner, .header-row, .brand, .title-info {
-        display: flex !important;
-        flex-direction: column !important; /* Zwingt alles in eine vertikale Linie */
-        align-items: flex-start !important;
-        justify-content: center !important;
-        width: 100% !important;
-        gap: 4px !important;
-    }
+  /* 1. Header-Block flexibel machen und Starrheit aufheben */
+  .header,
+  .app-header,
+  header {
+    height: auto !important;
+    /* Hebt feste 120px/130px Beschränkungen auf */
+    min-height: 80px !important;
+    /* Garantiert eine schöne Mindesthöhe */
+    padding: 12px 16px !important;
+    /* Kompakterer Seitenabstand auf Handys */
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
 
-    /* 3. Titelzeilen verkleinern (Verhindert horizontales Herausrutschen) */
-    .header h1, .app-header h1, header h1, .title, #title, #app-title {
-        font-size: 1.5rem !important;    /* Perfekte, lesbare Handy-Größe */
-        line-height: 1.2 !important;
-        white-space: normal !important;  /* Erlaubt sauberen Umbruch bei langen Namen */
-    }
+  /* 2. Alle inneren Container untereinanderstapeln */
+  .header-layout-wrap,
+  .header-inner,
+  .header-row,
+  .brand,
+  .title-info {
+    display: flex !important;
+    flex-direction: column !important;
+    /* Zwingt alles in eine vertikale Linie */
+    align-items: flex-start !important;
+    justify-content: center !important;
+    width: 100% !important;
+    gap: 4px !important;
+  }
 
-    /* 4. Untertitel und Metadaten kompakt halten */
-    .subtitle, #subtitle, .header-sub, .station-meta, .station-status {
-        font-size: 0.72rem !important;
-        line-height: 1.3 !important;
-    }
+  /* 3. Titelzeilen verkleinern (Verhindert horizontales Herausrutschen) */
+  .header h1,
+  .app-header h1,
+  header h1,
+  .title,
+  #title,
+  #app-title {
+    font-size: 1.5rem !important;
+    /* Perfekte, lesbare Handy-Größe */
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    /* Erlaubt sauberen Umbruch bei langen Namen */
+  }
 
-    /* 5. Rechten Bereich (Zähler, Live-Links, Zeitstempel) sauber anordnen */
-    .header-right, .header-controls, .header-right-wrapper {
-        align-items: flex-start !important;
-        width: 100% !important;
-        margin-top: 2px !important;
-    }
+  /* 4. Untertitel und Metadaten kompakt halten */
+  .subtitle,
+  #subtitle,
+  .header-sub,
+  .station-meta,
+  .station-status {
+    font-size: 0.72rem !important;
+    line-height: 1.3 !important;
+  }
 
-    /* 6. ⚠️ HINTERGRUNDBILD-RETTUNG: Blendet die großen SVGs mobil komplett aus,
+  /* 5. Rechten Bereich (Zähler, Live-Links, Zeitstempel) sauber anordnen */
+  .header-right,
+  .header-controls,
+  .header-right-wrapper {
+    align-items: flex-start !important;
+    width: 100% !important;
+    margin-top: 2px !important;
+  }
+
+  /* 6. ⚠️ HINTERGRUNDBILD-RETTUNG: Blendet die großen SVGs mobil komplett aus,
           da auf Handys kein Platz für Text UND Grafik nebeneinander ist */
-    .header-bg-wrapper {
-        display: none !important;
-    }
+  .header-bg-wrapper {
+    display: none !important;
+  }
 }
