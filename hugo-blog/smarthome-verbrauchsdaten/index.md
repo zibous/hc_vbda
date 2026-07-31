@@ -48,59 +48,24 @@ In einem Haus mit Gasheizung, PV-Anlage und mehreren digitalen Zählern gibt es 
 
 Die Anwendung hat drei Standbeine: den **Collector** (nächtliche Sensor-Abfrage), den **CSV-Watcher** (historische Daten) und die **API** mit Dashboard.
 
-```text
-┌─────────────────────────────────────────────────────────────────────┐
-│                          app/main.py                                │
-│                      FastAPI + Lifespan                             │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │
-        ┌──────────────────────┼──────────────────────┐
-        │                      │                      │
-        ▼                      ▼                      ▼
-┌──────────────┐      ┌──────────────┐       ┌──────────────┐
-│   Startup    │      │  API Routes  │       │   Frontend   │
-└──────┬───────┘      └──────┬───────┘       └──────────────┘
-       │                     │
-┌──────┴───────┐             ├── /api/dashboarddata
-│ import_csv   │             ├── /api/year/{jahr}
-│ (Initial)    │             ├── /api/range?from&to
-├──────────────┤             ├── /api/comparison
-│ start_       │             ├── /api/trend/{jahr}
-│ watcher      │             ├── /api/collector/monthly
-│ (CSV Polling)│             ├── /api/collector/run
-├──────────────┤             ├── /api/collector/backfill
-│ start_       │             ├── /api/collector/export.csv
-│ collector    │             └── /api/kpidata
-│ (Scheduler)  │
-├──────────────┤
-│ MQTT/HA      │
-│ Discovery    │
-└──────────────┘
-
-                    ┌─────────── Datenfluss ───────────┐
-                    │                                  │
-    ┌───────────────┼───────────────┐                  │
-    │               │               │                  │
-    ▼               ▼               ▼                  ▼
-┌────────┐   ┌───────────┐   ┌───────────┐    ┌────────────┐
-│Sensoren│   │ hc_pico DB│   │ hc_hwp1 DB│    │ costs.yaml │
-│(direkt)│   │ (PV kWh)  │   │(Tagesverbr│    │(Preise/Jahr│
-└───┬────┘   └─────┬─────┘   └─────┬─────┘    └─────┬──────┘
-    │               │               │                 │
-    └───────────────┴───────┬───────┘                 │
-                            ▼                         │
-                ┌──────────────────────┐              │
-                │   SQLite DB          │              │
-                │   ├── verbrauch      │◀─── CSV      │
-                │   └── meter_readings │              │
-                └───────────┬──────────┘              │
-                            │                         │
-                            ▼                         ▼
-                ┌──────────────────────────────────────┐
-                │     Kostenberechnung (on-the-fly)    │
-                │   Verbrauch [DB] × Preis [YAML] = €  │
-                └──────────────────────────────────────┘
-```
+{{< mermaid >}}
+flowchart TD
+    Main["app/main.py<br>FastAPI + Lifespan"] --> Startup["Startup Tasks"]
+    Main --> Routes["API Routes"]
+    Main --> Frontend["Frontend"]
+    Startup --> CSV["import_csv (Initial)"]
+    Startup --> Watcher["CSV Watcher (Polling)"]
+    Startup --> Collector["Collector (Scheduler)"]
+    Startup --> MQTT["MQTT/HA Discovery"]
+    Routes --> DashAPI["/api/dashboarddata<br>/api/year · /api/range<br>/api/comparison · /api/trend"]
+    Collector --> Sensoren["Sensoren (direkt)"]
+    Collector --> PicoDB["hc_pico DB (PV kWh)"]
+    Collector --> HwpDB["hc_hwp1 DB (Tagesverbr.)"]
+    Sensoren --> DB["SQLite DB<br>verbrauch · meter_readings"]
+    PicoDB --> DB
+    HwpDB --> DB
+    DB --> Kosten["Kostenberechnung<br>Verbrauch × Preis (costs.yaml) = €"]
+{{< /mermaid >}}
 
 ---
 
