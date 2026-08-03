@@ -137,8 +137,11 @@ async function loadReadingsTable(year, tableEl) {
 function renderReadingsTable(months, tableEl) {
   const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
+  // Aktueller Monat oben
+  months = [...months].reverse();
+
   let h = `<table class="data-table"><thead><tr>
-    <th>Monat</th><th class="num">Tage</th>
+    <th>Monat</th>
     <th class="num">HT-Zähler</th><th class="num">Einsp-Zähler</th><th class="num">PV-Zähler</th>
     <th class="num">Wasser</th><th class="num">Gas</th><th class="num">WW</th>
     <th class="num" style="border-left:2px solid var(--border)">Bezug</th>
@@ -146,7 +149,7 @@ function renderReadingsTable(months, tableEl) {
     <th class="num">Gas</th><th class="num">Wasser</th><th class="num">WW</th>
   </tr>
   <tr style="font-size:.65rem;color:var(--text-muted)">
-    <th></th><th></th>
+    <th></th>
     <th>kWh</th><th>kWh</th><th>kWh</th><th>m³</th><th>m³</th><th>m³</th>
     <th style="border-left:2px solid var(--border)">kWh</th><th>kWh</th><th>kWh</th><th>m³</th><th>m³</th><th>m³</th>
   </tr></thead><tbody>`;
@@ -158,7 +161,7 @@ function renderReadingsTable(months, tableEl) {
     const label = MONTHS_DE[monatIdx] || m.monat;
     const v = (val, dec = 1) => val != null ? fmt(val, dec) : '–';
     h += `<tr>
-      <td>${label}</td><td class="num">${m.tage}</td>
+      <td>${label}</td>
       <td class="num" style="color:var(--text-muted)">${v(m.ht_stand)}</td>
       <td class="num" style="color:var(--text-muted)">${v(m.einsp_stand)}</td>
       <td class="num" style="color:var(--text-muted)">${v(m.pv_stand)}</td>
@@ -181,7 +184,7 @@ function renderReadingsTable(months, tableEl) {
   });
 
   h += `</tbody><tfoot><tr>
-    <td><b>Gesamt</b></td><td></td>
+    <td><b>Gesamt</b></td>
     <td colspan="6"></td>
     <td class="num" style="border-left:2px solid var(--border)"><b>${fmt(sums.Strombezug, 1)}</b></td>
     <td class="num"><b>${fmt(sums.Einspeisung, 1)}</b></td>
