@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 home-verbrauchsdaten – FastAPI Application
-============================================
+
+Copyright © 2026 Peter. All rights reserved.
+
+THIS SOFTWARE IS PROPRIETARY AND CONFIDENTIAL.
+No part of this software may be reproduced, distributed, or transmitted
+in any form or by any means without prior written permission.
 """
 
 import logging
