@@ -105,3 +105,11 @@ perioden:
   ep: 0.09
   gas: 1.26
   wasser: 6.97
+
+2026:
+  se: 0.23
+  ep: 0.09
+  gas: 1.32899  # Umrechnungsfaktor von 10,636.
+  wasser: 6.97  
+
+  #683,10/5467 = 0,1249496982
