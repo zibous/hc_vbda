@@ -32,7 +32,7 @@ export function renderYearView() {
 
   chartDefs.forEach(({ id, sumId, label, color, key, ltKey, unit, dec }) => {
     const vals = comparison.map(d => d[key] || 0);
-    makeChart(id, labels, [{ label, data: vals, backgroundColor: color }, ltLine(ltKey)]);
+    makeChart(id, labels, [{ label, data: vals, backgroundColor: color }, ltLine(ltKey)], { unit });
     yearSummary(sumId, vals, labels, comparison, unit, dec);
   });
 
@@ -42,7 +42,7 @@ export function renderYearView() {
     { label: 'Warmwasser', data: comparison.map(d => d.Warmwasser || 0), backgroundColor: '#e74c3c', stack: 'w' },
     { label: 'Kaltwasser', data: comparison.map(d => Math.max(0, (d.Wasser || 0) - (d.Warmwasser || 0))), backgroundColor: '#2980b9', stack: 'w' },
     ltLine('Wasser'),
-  ], { stacked: true });
+  ], { stacked: true, unit: 'm³' });
   yearSummary('sumYearWasser', wasserVals, labels, comparison, 'm³', 1);
 
   // ─── Kosten ───────────────────────────────────────────
@@ -52,7 +52,7 @@ export function renderYearView() {
     { label: '- Vergütung €', data: comparison.map(d => -(d.kosten_einspeisung || 0)), backgroundColor: '#2ecc7199', stack: 'k' },
     { label: 'Netto €', data: kostenNetto, type: 'line', borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.3, order: 0 },
     { label: 'Trend', data: calcTrendLine(kostenNetto), type: 'line', borderColor: c.trend, backgroundColor: 'transparent', borderDash: [4, 4], borderWidth: 2, pointRadius: 0, order: 0 },
-  ]);
+  ], { stacked: true, unit: '' });
   yearSummary('sumYearKosten', kostenNetto, labels, comparison, '€', 0);
 
   // ─── Stückkosten (Line) ───────────────────────────────

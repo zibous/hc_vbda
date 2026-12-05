@@ -31,7 +31,10 @@ DB_PATH = os.getenv("DB_PATH", str(PROJECT_ROOT / "data" / "database.db"))
 CSV_PATH = os.getenv("CSV_PATH", str(PROJECT_ROOT / "data" / "verbrauchsdaten.csv"))
 
 # ----------- Kosten -----------
-COSTS_YAML = os.getenv("COSTS_YAML", str(PROJECT_ROOT / "config" / "costs.yaml"))
+# COSTS_YAML=app/finance/energiepreise.yaml
+# COSTS_URL=http://localhost/config/energiepreise.yaml
+
+COSTS_YAML = os.getenv("COSTS_YAML", str(PROJECT_ROOT / "app"  / "finance" / "energiepreise.yaml"))
 
 # ----------- Import Watcher -----------
 IMPORT_DIR = os.getenv("IMPORT_DIR", str(PROJECT_ROOT / "data" / "import"))

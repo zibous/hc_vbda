@@ -96,7 +96,7 @@ function renderCharts(ctx) {
   // Gas
   const dsG = [{ label: 'Gas', data: months.map(m => m.Gas || 0), backgroundColor: '#e67e22' }];
   if (hasPrev) dsG.push({ label: `Gas ${prevLabel}`, data: prevM.map(m => m.Gas || 0), backgroundColor: '#e67e2255' });
-  makeChart('chartGas', labels, dsG);
+  makeChart('chartGas', labels, dsG, { unit: 'm³' });
   summaryCompare('sumGas', s.Gas || 0, hasPrev ? (ps.Gas || 0) : 0, 'm³', 1, curLabel, prevLabel, hasPrev, n, pn);
 
   // Wasser
@@ -108,7 +108,7 @@ function renderCharts(ctx) {
     dsW.push({ label: `Warmwasser ${prevLabel}`, data: prevM.map(m => m.Warmwasser || 0), backgroundColor: '#e74c3c55', stack: 'prev' });
     dsW.push({ label: `Kaltwasser ${prevLabel}`, data: prevM.map(m => calcKalt(m)), backgroundColor: '#2980b955', stack: 'prev' });
   }
-  makeChart('chartWasser', labels, dsW, { stacked: true });
+  makeChart('chartWasser', labels, dsW, { stacked: true, unit: 'm³' });
   summaryCompare('sumWasser', s.Wasser || 0, hasPrev ? (ps.Wasser || 0) : 0, 'm³', 1, curLabel, prevLabel, hasPrev, n, pn,
     [[fmt(s.Warmwasser || 0, 1), 'Warmwasser'], [fmt(s.Kaltwasser || 0, 1), 'Kaltwasser']],
     hasPrev ? [[fmt(ps.Warmwasser || 0, 1), 'Warmwasser'], [fmt(Math.max(0, (ps.Wasser || 0) - (ps.Warmwasser || 0)), 1), 'Kaltwasser']] : []);
@@ -124,7 +124,7 @@ function renderCharts(ctx) {
   if (hasPrev) {
     dsK.push({ label: 'Netto Vorperiode €', data: prevM.map(m => m.kosten_gesamt || 0), type: 'line', borderColor: '#f59e0b55', backgroundColor: 'transparent', borderWidth: 2, borderDash: [4, 4], pointRadius: 0, tension: 0.3, order: 0 });
   }
-  makeChart('chartKosten', labels, dsK, { stacked: true });
+  makeChart('chartKosten', labels, dsK, { stacked: true, unit: '' });
 
   // Kosten Summary
   const avgK = n > 0 ? (s.kosten_gesamt || 0) / n : 0;
@@ -189,13 +189,13 @@ function renderKostenExtra(ctx, prevData) {
     makeChart('chartKostenDiff', labels, [
       { label: 'Ersparnis/Monat €', data: diffData, backgroundColor: diffColors },
       { label: 'Kumuliert €', data: cumDiff, type: 'line', borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.3, order: 0 },
-    ]);
+    ], { unit: '' });
 
     const totalDiff = cumDiff[cumDiff.length - 1] || 0;
     const cls = totalDiff >= 0 ? 'down' : 'up';
     renderSummary('sumKostenDiff', [
       ['Δ Netto gesamt'],
-      [`<span class="${cls}" style="font-size:1.2em">${totalDiff >= 0 ? '↓ ' : '↑ '}${fmt(Math.abs(totalDiff), 2)} €</span>`, totalDiff >= 0 ? 'Gespart' : 'Mehrkosten'],
+      [`<span class="${cls}" style="font-size:1.2em">${totalDiff >= 0 ? '↑ ' : '↓ '}${fmt(Math.abs(totalDiff), 2)} €</span>`, totalDiff >= 0 ? 'Gespart' : 'Mehrkosten'],
       [fmt(totalDiff / n, 2), 'Ø pro Monat €'],
       ['Δ Aufschlüsselung'],
       diffFmt((s.kosten_strom || 0) - (ps.kosten_strom || 0), 'Strom'),
@@ -229,9 +229,14 @@ function renderKostenExtra(ctx, prevData) {
 
 // ─── Datentabelle ───────────────────────────────────────
 
+// const eigenverbrauch = Math.max(0, pvErzeugung - einspeisung);
+// const gesamtverbrauch = strombezug + eigenverbrauch;
+// const autarkieProzent = gesamtverbrauch > 0 ? (eigenverbrauch / gesamtverbrauch) * 100 : 0;
+
+
 function renderTable(months) {
   let h = '<table class="data-table"><thead><tr><th>Monat</th>';
-  TYPES.forEach(tp => { h += `<th class="num">${tp.label}</th>`; });
+  TYPES.forEach(tp => { h += `<th class="num">${tp.label} ${tp.unit}</th>`; });
   h += '<th class="num">Kosten €</th><th class="num">Vergütung €</th><th class="num">Netto €</th></tr></thead><tbody>';
 
   const sums = {};

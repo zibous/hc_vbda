@@ -12,9 +12,9 @@ services:
       - ./config:/app/config
       - ./frontend:/app/frontend
       - ./logs:/app/logs
-      # Quell-App DBs für Collector (read-only)
       - ../hc_pico/data:/app_data/hc_pico/data:ro
       - ../hc_hwp1/data:/app_data/hc_hwp1/data:ro
+      - ../shared_data/data/finance:/app/data/finance:ro
 
     env_file:
       - .env

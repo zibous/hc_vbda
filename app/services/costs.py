@@ -1,64 +1,108 @@
 # -*- coding: utf-8 -*-
 """
-Kostenberechnung aus costs.yaml
-================================
-Lädt Preise aus YAML, cached bis sich die Datei ändert.
+Kostenberechnung aus energiepreise.yaml (Lokal mit HTTP-Fallback)
+=================================================================
+Lädt Preise primär lokal über COSTS_YAML, falls nicht vorhanden per HTTP
+über COSTS_URL. Cached das Ergebnis mit Zeit-TTL (5 Min.).
 Gas-Periodenlogik: 01.09. bis 31.08. des Folgejahres.
 """
 
+import os
+import time
 from pathlib import Path
+import requests
+import yaml
 
-from app.core.config import COSTS_YAML
 from app.core.logging import setup_logger
 
 log = setup_logger("costs")
 
 # Cache
-_prices = {}
-_mtime = 0.0
+_prices: dict = {}
+_last_fetch: float = 0.0
+_CACHE_TTL: int = 300  # 5 Minuten Cache
 
 
-def _load():
-    """Lädt Preise aus costs.yaml, cached bis sich die Datei ändert."""
-    global _prices, _mtime
+def _get_env_clean(key: str, default: str = "") -> str:
+    """Liest eine Umgebungsvariable sauber aus (ohne Anführungszeichen/Leerzeichen)."""
+    return os.getenv(key, default).strip().strip('"').strip("'")
 
-    p = Path(COSTS_YAML)
-    if not p.exists():
-        log.warning("Kostendatei nicht gefunden: %s", COSTS_YAML)
+
+def _parse_yaml_content(raw_yaml: str) -> dict:
+    """Parst den YAML-Text in die benötigte Preisstruktur."""
+    data = yaml.safe_load(raw_yaml) or {}
+    prices = {"SE": {}, "EP": {}, "GAS": {}, "WASSER": {}}
+
+    for year_key, vals in data.items():
+        if not isinstance(vals, dict):
+            continue
+        try:
+            # Ignoriert automatisch 'perioden', 'batterie', 'pv_anlage'
+            jahr = int(year_key)
+        except (ValueError, TypeError):
+            continue
+
+        if "se" in vals:
+            prices["SE"][jahr] = float(vals["se"])
+        if "ep" in vals:
+            prices["EP"][jahr] = float(vals["ep"])
+        if "gas" in vals:
+            prices["GAS"][jahr] = float(vals["gas"])
+        if "wasser" in vals:
+            prices["WASSER"][jahr] = float(vals["wasser"])
+
+    return prices
+
+
+def _load() -> dict:
+    """Lädt Preise primär aus lokaler Datei (COSTS_YAML), Fallback auf HTTP (COSTS_URL)."""
+    global _prices, _last_fetch
+
+    now = time.time()
+    if _prices and (now - _last_fetch) < _CACHE_TTL:
         return _prices
 
-    mt = p.stat().st_mtime
-    if mt == _mtime and _prices:
-        return _prices
+    raw_yaml = None
+    source_used = None
 
-    try:
-        import yaml
-
-        with open(p, "r", encoding="utf-8") as f:
-            data = yaml.safe_load(f) or {}
-
-        prices = {"SE": {}, "EP": {}, "GAS": {}, "WASSER": {}}
-        for year_key, vals in data.items():
-            if not isinstance(vals, dict):
-                continue
+    # 1. Versuch: Lokale Datei über COSTS_YAML
+    yaml_path_str = _get_env_clean("COSTS_YAML")
+    if yaml_path_str:
+        yaml_path = Path(yaml_path_str)
+        if yaml_path.is_file():
             try:
-                jahr = int(year_key)
-            except (ValueError, TypeError):
-                continue
-            if "se" in vals:
-                prices["SE"][jahr] = float(vals["se"])
-            if "ep" in vals:
-                prices["EP"][jahr] = float(vals["ep"])
-            if "gas" in vals:
-                prices["GAS"][jahr] = float(vals["gas"])
-            if "wasser" in vals:
-                prices["WASSER"][jahr] = float(vals["wasser"])
+                raw_yaml = yaml_path.read_text(encoding="utf-8")
+                source_used = f"lokaler Datei ({yaml_path})"
+            except Exception:
+                log.exception("Fehler beim Lesen der lokalen Datei %s – versuche HTTP-Fallback.", yaml_path)
+        else:
+            log.debug("Lokale Datei %s nicht gefunden – nutze HTTP-Fallback.", yaml_path)
 
-        _prices = prices
-        _mtime = mt
-        log.info("Preise geladen aus %s", COSTS_YAML)
+    # 2. Versuch (Fallback): HTTP-Request über COSTS_URL
+    if raw_yaml is None:
+        url = _get_env_clean("COSTS_URL", "http://localhost/config/energiepreise.yaml")
+        if not url:
+            log.warning("Weder gültige COSTS_YAML noch COSTS_URL gesetzt.")
+            return _prices
+
+        try:
+            response = requests.get(url, timeout=3)
+            response.raise_for_status()
+            raw_yaml = response.text
+            source_used = f"URL ({url})"
+        except Exception:
+            log.exception("Fehler beim Laden der Preise von %s", url)
+            return _prices
+
+    # YAML verarbeiten und Cache aktualisieren
+    try:
+        prices = _parse_yaml_content(raw_yaml)
+        if any(prices.values()):
+            _prices = prices
+            _last_fetch = now
+            log.info("Preise erfolgreich geladen aus %s", source_used)
     except Exception:
-        log.exception("Fehler beim Laden der Preise")
+        log.exception("Fehler beim Parsen der YAML-Daten aus %s", source_used)
 
     return _prices
 
@@ -159,3 +203,4 @@ def get_all_prices() -> dict:
         "gas": [prices.get("GAS", {}).get(y) for y in years],
         "wasser": [prices.get("WASSER", {}).get(y) for y in years],
     }
+

@@ -61,7 +61,7 @@ export function drillDown(key) {
   // Detail Chart
   const ds = [{ label: 'Aktuell', data: vals, backgroundColor: tp.color }];
   if (prevVals.length) ds.push({ label: 'Vorperiode', data: prevVals, backgroundColor: tp.color + '55' });
-  makeChart('chartDrill', labels, ds);
+  makeChart('chartDrill', labels, ds, { unit: tp.unit });
 
   // Jahresvergleich Chart
   renderDrillYear(key, tp);
@@ -99,5 +99,5 @@ function renderDrillYear(key, tp) {
     return key === 'Kaltwasser' ? Math.max(0, (d.Wasser || 0) - (d.Warmwasser || 0)) : (d[field] || 0);
   });
 
-  makeChart('chartDrillYear', labels, [{ label: tp.label, data: vals, backgroundColor: tp.color }]);
+  makeChart('chartDrillYear', labels, [{ label: tp.label, data: vals, backgroundColor: tp.color }], { unit: tp.unit });
 }
